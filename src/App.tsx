@@ -20,6 +20,7 @@ import {
 } from './components/MarkAttendanceSheet';
 import { OnboardingFlow } from './components/OnboardingFlow';
 import { SplashWelcome } from './components/SplashWelcome';
+import { UpdateBanner } from './components/UpdateBanner';
 import { HistoryScreen } from './screens/HistoryScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { PlanLeaveScreen } from './screens/PlanLeaveScreen';
@@ -295,6 +296,7 @@ const AttendlyShell: React.FC = () => {
 
       {/* Main Content */}
       <main className="max-w-md mx-auto px-4 pt-4">
+        <UpdateBanner />
         {selectedSubjectId ? (
           <SubjectDetailScreen
             key={selectedSubjectId}
