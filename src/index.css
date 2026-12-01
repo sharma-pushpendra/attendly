@@ -1,0 +1,405 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    color-scheme: light;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .dark {
+    color-scheme: dark;
+  }
+
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+      Oxygen, Ubuntu, Cantarell, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overscroll-behavior-y: contain;
+  }
+
+  body {
+    background-color: #f4f6fb;
+    color: #0f172a;
+    transition: background-color 0.35s ease, color 0.35s ease;
+  }
+
+  .dark body {
+    background-color: #090e1c;
+    color: #f1f5f9;
+  }
+}
+
+/* =========================================================
+   Attendly Tactile Micro-Interaction & Animation Library
+   ========================================================= */
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes sheetSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(36px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes springPop {
+  0% {
+    transform: scale(0.86);
+  }
+  55% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes shakeGentle {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-5px);
+  }
+  40% {
+    transform: translateX(5px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+
+@keyframes floatSlow {
+  0%,
+  100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-8px) scale(1.03);
+  }
+}
+
+@keyframes heroGradientShift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes rippleExpand {
+  from {
+    transform: scale(0);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+@keyframes shimmerSweep {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-18deg);
+  }
+}
+
+@keyframes fxParticleBurst {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) translate(0, 0) rotate(0deg) scale(1);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%)
+      translate(var(--fx-dx, 0px), calc(var(--fx-dy, 0px) + 52px))
+      rotate(var(--fx-rot, 180deg)) scale(0.45);
+  }
+}
+
+@keyframes fxBadgeFloat {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.75);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -14px) scale(1.06);
+  }
+  75% {
+    opacity: 1;
+    transform: translate(-50%, -44px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -62px) scale(0.92);
+  }
+}
+
+@keyframes fxTapWave {
+  0% {
+    width: 14px;
+    height: 14px;
+    opacity: 0.75;
+    transform: translate(-50%, -50%) scale(0.8);
+  }
+  100% {
+    width: 84px;
+    height: 84px;
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.2);
+  }
+}
+
+@keyframes fxThemeWave {
+  0% {
+    width: 24px;
+    height: 24px;
+    opacity: 0.85;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    width: 180vmax;
+    height: 180vmax;
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes toastProgress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes pulseSoft {
+  0%,
+  100% {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+/* Utility classes */
+.animate-fade-slide-up {
+  animation: fadeSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-sheet-up {
+  animation: sheetSlideUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-spring-pop {
+  animation: springPop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.animate-shake-gentle {
+  animation: shakeGentle 0.38s ease-in-out;
+}
+
+.animate-float-slow {
+  animation: floatSlow 5.5s ease-in-out infinite;
+}
+
+.animate-pulse-soft {
+  animation: pulseSoft 2.4s ease-in-out infinite;
+}
+
+/* Animated Hero Gradient Mesh */
+.hero-mesh {
+  background: linear-gradient(135deg, #1b2559 0%, #2a3990 45%, #3b2f8f 75%, #16204c 100%);
+  background-size: 220% 220%;
+  animation: heroGradientShift 12s ease infinite;
+}
+
+.dark .hero-mesh {
+  background: linear-gradient(135deg, #111834 0%, #1e2959 48%, #261e52 78%, #0e152b 100%);
+  background-size: 220% 220%;
+  animation: heroGradientShift 12s ease infinite;
+}
+
+/* Tactile button press & ripple */
+.tactile-btn {
+  transition:
+    transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.2s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.tactile-btn:active:not(:disabled) {
+  transform: scale(0.955);
+}
+
+.btn-ripple {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  animation: rippleExpand 0.52s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.btn-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.22),
+    transparent
+  );
+  pointer-events: none;
+  animation: shimmerSweep 3.8s ease-in-out infinite;
+}
+
+/* Interactive Card */
+.interactive-card {
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s ease,
+    border-color 0.22s ease;
+}
+
+.interactive-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px -10px rgba(30, 42, 94, 0.14);
+}
+
+.dark .interactive-card:hover {
+  box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.55);
+}
+
+.interactive-card:active {
+  transform: scale(0.985);
+}
+
+/* Progress Bar Gloss */
+.progress-gloss {
+  position: relative;
+  overflow: hidden;
+}
+
+.progress-gloss::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.32) 50%,
+    transparent 100%
+  );
+  animation: shimmerSweep 3.2s ease-in-out infinite;
+}
+
+/* Global FX Overlay Elements */
+.fx-particle {
+  position: fixed;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  line-height: 1;
+  animation-name: fxParticleBurst;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  animation-fill-mode: forwards;
+}
+
+.fx-floating-badge {
+  position: fixed;
+  pointer-events: none;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 9999px;
+  box-shadow: 0 8px 20px -4px rgba(15, 23, 42, 0.35);
+  white-space: nowrap;
+  animation: fxBadgeFloat 0.96s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.fx-tap-wave {
+  position: fixed;
+  border-radius: 9999px;
+  border-width: 2px;
+  border-style: solid;
+  pointer-events: none;
+  animation: fxTapWave 0.46s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.fx-theme-wave {
+  position: fixed;
+  border-radius: 9999px;
+  border-width: 2px;
+  border-style: solid;
+  pointer-events: none;
+  animation: fxThemeWave 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.toast-timer-bar {
+  transform-origin: left;
+  animation: toastProgress 4.5s linear forwards;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-slide-up,
+  .animate-sheet-up,
+  .animate-spring-pop,
+  .animate-shake-gentle,
+  .animate-float-slow,
+  .hero-mesh,
+  .btn-shimmer::after,
+  .progress-gloss::after {
+    animation: none !important;
+  }
+}
