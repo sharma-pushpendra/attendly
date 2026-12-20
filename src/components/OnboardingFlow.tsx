@@ -249,7 +249,6 @@ export const OnboardingFlow: React.FC<OnboardingFlowProps> = ({
       settings: {
         ...base.settings,
         onboardingCompleted: true,
-        isSampleData: false,
       },
     };
     onComplete(finalData);

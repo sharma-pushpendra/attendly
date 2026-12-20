@@ -19,7 +19,7 @@ export function createEmptyAttendlyData(darkMode = false): AttendlyData {
       semesterStartDate: '',
       semesterEndDate: '',
       defaultTargetPercentage: 75,
-      regularDays: [1, 2, 3, 4, 5, 6] as DayOfWeek[],
+      regularDays: [1, 2, 3, 4, 5] as DayOfWeek[],
     },
     subjects: [],
     timetable: [],
@@ -30,12 +30,13 @@ export function createEmptyAttendlyData(darkMode = false): AttendlyData {
       reminders: {
         afterClassReminder: true,
         afterClassTime: '16:30',
+        classStartReminder: true,
+        classStartDelayMinutes: 5,
         unmarkedReminder: true,
         lowAttendanceAlert: true,
         browserNotificationsEnabled: false,
       },
       onboardingCompleted: false,
-      isSampleData: false,
     },
   };
 }
@@ -87,7 +88,6 @@ export function validateAndNormalizeBackup(raw: unknown): AttendlyData {
         typeof settingsObj.onboardingCompleted === 'boolean'
           ? settingsObj.onboardingCompleted
           : true,
-      isSampleData: Boolean(settingsObj.isSampleData),
       lastBackupAt:
         typeof settingsObj.lastBackupAt === 'string'
           ? settingsObj.lastBackupAt
@@ -101,6 +101,14 @@ export function validateAndNormalizeBackup(raw: unknown): AttendlyData {
           typeof remindersObj.afterClassTime === 'string'
             ? remindersObj.afterClassTime
             : base.settings.reminders.afterClassTime,
+        classStartReminder:
+          typeof remindersObj.classStartReminder === 'boolean'
+            ? remindersObj.classStartReminder
+            : true,
+        classStartDelayMinutes:
+          typeof remindersObj.classStartDelayMinutes === 'number'
+            ? Math.min(30, Math.max(1, remindersObj.classStartDelayMinutes))
+            : 5,
         unmarkedReminder:
           typeof remindersObj.unmarkedReminder === 'boolean'
             ? remindersObj.unmarkedReminder

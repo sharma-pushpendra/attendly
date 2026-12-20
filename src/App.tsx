@@ -1,5 +1,7 @@
 import {
+  BellRing,
   CalendarClock,
+  Check,
   History,
   Home,
   Moon,
@@ -11,7 +13,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AttendlyLogo } from './components/AttendlyLogo';
 import { InteractionFXLayer } from './components/InteractionFXLayer';
 import {
@@ -34,42 +36,42 @@ import {
 } from './state/AttendlyContext';
 import { APP_META } from './types/attendly';
 import {
+  checkAndFireClassNotification,
+  syncNativeClassReminders,
+  type ActiveClassPrompt,
+} from './utils/classReminders';
+import { formatTime12h } from './utils/dates';
+import {
+  applyAppearancePrefs,
   emitFX,
   getEventPoint,
   loadFXPreferences,
   playSound,
   saveFXPreferences,
-  triggerCelebrateFX,
+  triggerAbsentFX,
   triggerHaptic,
-  triggerSparkleFX,
+  triggerPresentFX,
   type FXPreferences,
 } from './utils/fx';
 
 const NAV_ITEMS: { id: ActiveTab; label: string; icon: React.ReactNode }[] = [
-  { id: 'home', label: 'Home', icon: <Home className="w-[19px] h-[19px]" /> },
+  { id: 'home', label: 'Home', icon: <Home className="w-[18px] h-[18px]" /> },
   {
     id: 'timetable',
-    label: 'Timetable',
-    icon: <CalendarClock className="w-[19px] h-[19px]" />,
+    label: 'Schedule',
+    icon: <CalendarClock className="w-[18px] h-[18px]" />,
   },
   {
     id: 'plan_leave',
-    label: 'Plan Leave',
-    icon: <Umbrella className="w-[19px] h-[19px]" />,
+    label: 'Leave',
+    icon: <Umbrella className="w-[18px] h-[18px]" />,
   },
-  { id: 'history', label: 'History', icon: <History className="w-[19px] h-[19px]" /> },
+  { id: 'history', label: 'History', icon: <History className="w-[18px] h-[18px]" /> },
   {
     id: 'settings',
     label: 'Settings',
-    icon: <Settings className="w-[19px] h-[19px]" />,
+    icon: <Settings className="w-[18px] h-[18px]" />,
   },
-];
-
-const EASTER_EGG_LINES = [
-  'Attendance Legend! 🏆',
-  '75% Club VIP ✨',
-  'Bunk Strategist Pro ☂️',
-  'Semester Boss Mode 🔥',
 ];
 
 const AttendlyShell: React.FC = () => {
@@ -82,9 +84,9 @@ const AttendlyShell: React.FC = () => {
     toast,
     dismissToast,
     completeOnboarding,
-    loadSampleData,
     importBackup,
     toggleDarkMode,
+    markAttendance,
   } = useAttendly();
 
   const [onboardingActive, setOnboardingActive] = useState(false);
@@ -92,22 +94,46 @@ const AttendlyShell: React.FC = () => {
   const [installPromptEvent, setInstallPromptEvent] =
     useState<BeforeInstallPromptEvent | null>(null);
 
-  // Interactive FX UI state
   const [fxPrefs, setFxPrefs] = useState<FXPreferences>(() => loadFXPreferences());
-  const [logoBounce, setLogoBounce] = useState(false);
   const [themeSpin, setThemeSpin] = useState(false);
-  const [bouncingTab, setBouncingTab] = useState<ActiveTab | null>(null);
-  const logoTapCount = useRef(0);
-  const logoTapTimer = useRef<number | null>(null);
+  const [activePrompt, setActivePrompt] = useState<ActiveClassPrompt | null>(null);
+  const [dismissedPromptKey, setDismissedPromptKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    applyAppearancePrefs(fxPrefs);
+  }, [fxPrefs]);
 
   useEffect(() => {
     const syncPrefs = (e: Event) => {
       const custom = e as CustomEvent<FXPreferences>;
-      if (custom.detail) setFxPrefs(custom.detail);
+      if (custom.detail) {
+        setFxPrefs(custom.detail);
+        applyAppearancePrefs(custom.detail);
+      }
     };
     window.addEventListener('attendly:fx-prefs', syncPrefs);
     return () => window.removeEventListener('attendly:fx-prefs', syncPrefs);
   }, []);
+
+  // Per-class Mon–Fri reminder loop (checks every 30s + syncs Android LocalNotifications)
+  useEffect(() => {
+    if (!data.settings.onboardingCompleted) return;
+    let cancelled = false;
+
+    const runCheck = async () => {
+      const due = await checkAndFireClassNotification(data);
+      if (!cancelled) setActivePrompt(due);
+    };
+
+    runCheck();
+    syncNativeClassReminders(data);
+
+    const timer = window.setInterval(runCheck, 30000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [data]);
 
   useEffect(() => {
     const handler = (e: BeforeInstallPromptEvent) => {
@@ -125,75 +151,73 @@ const AttendlyShell: React.FC = () => {
     setInstallPromptEvent(null);
   };
 
-  const handleLogoTap = (e: React.MouseEvent) => {
-    setLogoBounce(true);
-    window.setTimeout(() => setLogoBounce(false), 380);
-    logoTapCount.current += 1;
-
-    if (logoTapTimer.current) window.clearTimeout(logoTapTimer.current);
-    logoTapTimer.current = window.setTimeout(() => {
-      logoTapCount.current = 0;
-    }, 1200);
-
-    if (logoTapCount.current >= 3) {
-      logoTapCount.current = 0;
-      const line =
-        EASTER_EGG_LINES[Math.floor(Math.random() * EASTER_EGG_LINES.length)];
-      triggerCelebrateFX(e, line);
-    } else {
-      triggerSparkleFX(e);
-    }
-  };
-
-  const handleToggleSound = (e: React.MouseEvent) => {
+  const handleToggleSound = () => {
     const next: FXPreferences = {
       ...fxPrefs,
       soundEnabled: !fxPrefs.soundEnabled,
     };
     saveFXPreferences(next);
     setFxPrefs(next);
-    triggerHaptic(12);
-    if (next.soundEnabled) {
-      playSound('pop');
-      const pt = getEventPoint(e);
-      emitFX({ type: 'badge', x: pt.x - 10, y: pt.y + 28, text: 'FX Sound ON 🔊', color: '#4F46E5' });
-    } else {
-      const pt = getEventPoint(e);
-      emitFX({ type: 'badge', x: pt.x - 10, y: pt.y + 28, text: 'Sound Muted 🔇', color: '#64748B' });
-    }
+    triggerHaptic(10);
+    if (next.soundEnabled) playSound('pop');
   };
 
   const handleToggleDark = (e: React.MouseEvent) => {
     const pt = getEventPoint(e);
     setThemeSpin(true);
-    window.setTimeout(() => setThemeSpin(false), 450);
+    window.setTimeout(() => setThemeSpin(false), 380);
     playSound('toggle');
-    triggerHaptic(14);
+    triggerHaptic(10);
     emitFX({
       type: 'theme_wave',
       x: pt.x,
       y: pt.y,
-      color: data.settings.darkMode ? '#F59E0B' : '#6366F1',
+      color: data.settings.darkMode ? '#D97706' : '#0F766E',
     });
     toggleDarkMode();
   };
 
-  const handleTabSelect = (tabId: ActiveTab, e: React.MouseEvent) => {
+  const handleTabSelect = (tabId: ActiveTab) => {
     if (tabId !== activeTab || selectedSubjectId) {
       playSound('tick');
-      triggerHaptic(10);
-      const pt = getEventPoint(e);
-      emitFX({ type: 'ripple', x: pt.x, y: pt.y, color: '#6366F1' });
+      triggerHaptic(8);
     } else {
       playSound('tap');
     }
-    setBouncingTab(tabId);
-    window.setTimeout(() => setBouncingTab(null), 360);
     setSelectedSubjectId(null);
     setActiveTab(tabId);
   };
 
-  // First-time launch flow (Splash / Onboarding)
+  const handlePromptMark = (
+    choice: 'present' | 'absent',
+    e: React.MouseEvent
+  ) => {
+    if (!activePrompt) return;
+    const { group, date } = activePrompt;
+    if (choice === 'present') triggerPresentFX(e);
+    else triggerAbsentFX(e);
+
+    markAttendance({
+      date,
+      subjectId: group.subject.id,
+      timetableSlotId: group.slots[0]?.id,
+      groupedSlotIds: group.isGroupedOnePerDay
+        ? group.slots.map((s) => s.id)
+        : undefined,
+      status: choice,
+      isOfficiallyCounted: true,
+      officialUnitsTotal: 1,
+      officialUnitsPresent: choice === 'present' ? 1 : 0,
+      existingEventId: group.existingEvent?.id,
+    });
+    setActivePrompt(null);
+  };
+
+  const activeTabIndex = Math.max(
+    0,
+    NAV_ITEMS.findIndex((i) => i.id === activeTab)
+  );
+
   if (!data.settings.onboardingCompleted) {
     if (onboardingActive) {
       return (
@@ -204,7 +228,7 @@ const AttendlyShell: React.FC = () => {
             onComplete={(next) => {
               setOnboardingActive(false);
               completeOnboarding(next);
-              triggerCelebrateFX(undefined, 'Welcome to Attendly! 🎉');
+              playSound('celebrate');
             }}
             onBackToWelcome={() => setOnboardingActive(false)}
           />
@@ -217,76 +241,76 @@ const AttendlyShell: React.FC = () => {
         <InteractionFXLayer />
         <SplashWelcome
           onStartSetup={() => setOnboardingActive(true)}
-          onExploreSample={loadSampleData}
           onImportBackup={importBackup}
         />
       </>
     );
   }
 
+  const promptKey = activePrompt
+    ? `${activePrompt.date}:${activePrompt.group.groupKey}`
+    : null;
+  const showPromptBanner = activePrompt && promptKey !== dismissedPromptKey;
+
   return (
-    <div className="min-h-screen bg-[#F4F6FB] dark:bg-[#090E1C] text-slate-900 dark:text-slate-100 pb-28 transition-colors duration-300">
+    <div className="min-h-screen app-canvas text-slate-900 dark:text-slate-100 safe-main-pb overflow-x-clip">
+      {/* Ambient Blurred Orbs for Frosted Glass Depth */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 overflow-hidden z-0"
+      >
+        <div className="canvas-orb-1 absolute -top-24 -right-24 w-80 h-80 rounded-full blur-3xl" />
+        <div className="canvas-orb-2 absolute top-[38%] -left-28 w-80 h-80 rounded-full blur-3xl" />
+      </div>
+
       <InteractionFXLayer />
 
-      {/* Top App Header */}
-      <header className="sticky top-0 z-20 bg-[#F4F6FB]/85 dark:bg-[#090E1C]/85 backdrop-blur-xl border-b border-slate-200/70 dark:border-slate-800/80">
-        <div className="max-w-md mx-auto px-4 py-3 flex items-center justify-between">
-          <button
-            type="button"
-            onClick={handleLogoTap}
-            className="flex items-center gap-2.5 min-w-0 text-left group focus:outline-none"
-            title="Tap 3 times for a surprise!"
-          >
-            <div
-              className={`transition-transform duration-300 group-hover:scale-105 ${
-                logoBounce ? 'animate-spring-pop' : ''
-              }`}
-            >
-              <AttendlyLogo size={34} className="shadow-sm rounded-[10px]" />
-            </div>
+      {/* Frosted Glass Header with Safe-Area Top Inset */}
+      <header className="sticky top-0 z-20 safe-top glass-header">
+        <div className="max-w-md mx-auto px-4 pb-3 flex items-center justify-between">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <AttendlyLogo size={30} className="rounded-[9px] shrink-0" />
             <div className="min-w-0">
-              <p className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight flex items-center gap-1.5">
+              <p className="text-[15px] font-bold tracking-tight text-slate-900 dark:text-white leading-tight truncate">
                 {APP_META.name}
-                <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse-soft" />
               </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                {data.profile.semesterName ||
-                  data.profile.collegeName ||
-                  APP_META.tagline}
-              </p>
+              {data.profile.semesterName && (
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate leading-tight">
+                  {data.profile.semesterName}
+                </p>
+              )}
             </div>
-          </button>
+          </div>
 
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={handleToggleSound}
-              className="tactile-btn p-2 rounded-xl bg-white/90 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-300 shadow-xs hover:border-indigo-300 dark:hover:border-indigo-700"
-              aria-label={fxPrefs.soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
-              title={fxPrefs.soundEnabled ? 'Sound FX: ON' : 'Sound FX: OFF'}
+              className="tactile-btn w-9 h-9 rounded-full flex items-center justify-center glass-card text-slate-600 dark:text-slate-300"
+              aria-label={fxPrefs.soundEnabled ? 'Mute sound' : 'Unmute sound'}
             >
               {fxPrefs.soundEnabled ? (
-                <Volume2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                <Volume2 className="w-[16px] h-[16px] accent-text" />
               ) : (
-                <VolumeX className="w-4 h-4 text-slate-400" />
+                <VolumeX className="w-[16px] h-[16px] text-slate-400" />
               )}
             </button>
 
             <button
               type="button"
               onClick={handleToggleDark}
-              className="tactile-btn p-2 rounded-xl bg-white/90 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-300 shadow-xs hover:border-indigo-300 dark:hover:border-indigo-700"
-              aria-label="Toggle dark mode"
+              className="tactile-btn w-9 h-9 rounded-full flex items-center justify-center glass-card text-slate-600 dark:text-slate-300"
+              aria-label="Toggle theme"
             >
               <span
-                className={`block transition-transform duration-500 ${
-                  themeSpin ? 'rotate-180 scale-110' : ''
+                className={`block transition-transform duration-300 ${
+                  themeSpin ? 'rotate-180 scale-105' : ''
                 }`}
               >
                 {data.settings.darkMode ? (
-                  <Sun className="w-4 h-4 text-amber-400" />
+                  <Sun className="w-[16px] h-[16px] text-amber-400" />
                 ) : (
-                  <Moon className="w-4 h-4 text-indigo-700" />
+                  <Moon className="w-[16px] h-[16px] text-slate-700" />
                 )}
               </span>
             </button>
@@ -294,9 +318,62 @@ const AttendlyShell: React.FC = () => {
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="max-w-md mx-auto px-4 pt-4">
+      {/* Auto Update Banner */}
+      <div className="relative z-10 max-w-md mx-auto px-4 pt-3 empty:hidden">
         <UpdateBanner />
+      </div>
+
+      {/* Live Class Check-In Reminder Banner (fires after class starts on Mon–Fri) */}
+      {showPromptBanner && activePrompt && (
+        <div className="relative z-10 max-w-md mx-auto px-4 pt-3 animate-fade-slide-up">
+          <div className="glass-card rounded-2xl p-3.5 space-y-2.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-xl accent-soft-bg flex items-center justify-center shrink-0">
+                  <BellRing className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                    {activePrompt.group.subject.name}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Started {formatTime12h(activePrompt.startedAt)} · Mark attendance
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDismissedPromptKey(promptKey)}
+                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                aria-label="Dismiss reminder"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={(e) => handlePromptMark('present', e)}
+                className="tactile-btn flex-1 py-2 rounded-xl bg-teal-600 text-white text-xs font-semibold inline-flex items-center justify-center gap-1"
+              >
+                <Check className="w-3.5 h-3.5" />
+                Present
+              </button>
+              <button
+                type="button"
+                onClick={(e) => handlePromptMark('absent', e)}
+                className="tactile-btn flex-1 py-2 rounded-xl bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold inline-flex items-center justify-center gap-1"
+              >
+                <X className="w-3.5 h-3.5" />
+                Absent
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Main Content */}
+      <main className="relative z-10 max-w-md mx-auto px-4 pt-4">
         {selectedSubjectId ? (
           <SubjectDetailScreen
             key={selectedSubjectId}
@@ -327,12 +404,12 @@ const AttendlyShell: React.FC = () => {
         )}
       </main>
 
-      {/* Glass Undo Toast with Countdown Bar */}
+      {/* Undo Toast */}
       {toast && (
-        <div className="fixed bottom-24 left-0 right-0 z-40 px-4 pointer-events-none">
+        <div className="fixed safe-bottom-toast left-0 right-0 z-40 px-4 pointer-events-none">
           <div
             key={toast.id}
-            className="max-w-md mx-auto pointer-events-auto relative overflow-hidden bg-slate-900/95 dark:bg-slate-800/95 backdrop-blur-xl text-white px-4 py-3 rounded-2xl shadow-xl flex items-center justify-between gap-3 animate-fade-slide-up border border-white/10"
+            className="max-w-md mx-auto pointer-events-auto relative overflow-hidden bg-slate-900/92 dark:bg-slate-800/92 backdrop-blur-xl text-white px-4 py-3 rounded-2xl shadow-lg flex items-center justify-between gap-3 animate-fade-slide-up"
           >
             <span className="text-xs font-medium">{toast.message}</span>
             <div className="flex items-center gap-2 shrink-0">
@@ -341,13 +418,13 @@ const AttendlyShell: React.FC = () => {
                   type="button"
                   onClick={() => {
                     playSound('whoosh');
-                    triggerHaptic(12);
+                    triggerHaptic(10);
                     toast.undo?.();
                     dismissToast();
                   }}
-                  className="tactile-btn text-xs font-bold text-indigo-300 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/12 hover:bg-white/20"
+                  className="tactile-btn text-xs font-semibold text-white/95 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/15"
                 >
-                  <Undo2 className="w-3.5 h-3.5" />
+                  <Undo2 className="w-3 h-3" />
                   Undo
                 </button>
               )}
@@ -355,52 +432,56 @@ const AttendlyShell: React.FC = () => {
                 type="button"
                 onClick={dismissToast}
                 className="p-1 text-slate-400 hover:text-white transition"
-                aria-label="Dismiss notification"
+                aria-label="Dismiss"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
-            <div className="absolute bottom-0 left-0 right-0 h-[2.5px] bg-indigo-500/70 toast-timer-bar" />
+            <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-white/40 toast-timer-bar" />
           </div>
         </div>
       )}
 
-      {/* Floating Glass 5-Tab Navigation Dock */}
+      {/* Frosted Glass Floating Dock with Smooth Sliding Pill */}
       <nav
         aria-label="Primary Navigation"
-        className="fixed bottom-3 left-0 right-0 z-30 px-3 pointer-events-none"
+        className="fixed safe-bottom-dock left-0 right-0 z-30 px-4 pointer-events-none"
       >
-        <div className="max-w-md mx-auto pointer-events-auto bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border border-slate-200/80 dark:border-slate-700/70 rounded-[26px] shadow-[0_12px_32px_-8px_rgba(15,23,42,0.18)] dark:shadow-[0_14px_34px_-8px_rgba(0,0,0,0.65)] grid grid-cols-5 px-1.5 py-1.5">
-          {NAV_ITEMS.map((item) => {
-            const active = activeTab === item.id && !selectedSubjectId;
-            const bouncing = bouncingTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={(e) => handleTabSelect(item.id, e)}
-                className={`tactile-btn relative flex flex-col items-center justify-center py-1.5 rounded-2xl transition-all duration-200 ${
-                  active
-                    ? 'text-[#1E2A5E] dark:text-indigo-300 font-bold'
-                    : 'text-slate-400 dark:text-slate-500 font-medium hover:text-slate-600 dark:hover:text-slate-300'
-                }`}
-              >
-                <div
-                  className={`p-1.5 rounded-xl transition-all duration-200 ${
+        <div className="relative max-w-md mx-auto pointer-events-auto glass-dock rounded-[24px] p-1.5">
+          {!selectedSubjectId && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1.5 bottom-1.5 rounded-[18px] accent-soft-bg transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              style={{
+                width: `calc((100% - 12px) / 5)`,
+                left: '6px',
+                transform: `translateX(${activeTabIndex * 100}%)`,
+              }}
+            />
+          )}
+
+          <div className="relative z-[1] grid grid-cols-5">
+            {NAV_ITEMS.map((item) => {
+              const active = activeTab === item.id && !selectedSubjectId;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleTabSelect(item.id)}
+                  className={`tactile-btn flex flex-col items-center justify-center py-2 rounded-[18px] transition-colors duration-200 ${
                     active
-                      ? 'bg-indigo-100/90 dark:bg-indigo-500/20 shadow-xs -translate-y-0.5'
-                      : ''
-                  } ${bouncing ? 'animate-spring-pop' : ''}`}
+                      ? 'accent-text font-semibold'
+                      : 'text-slate-500 dark:text-slate-400 font-medium'
+                  }`}
                 >
                   {item.icon}
-                </div>
-                <span className="text-[10px] mt-0.5 leading-none">{item.label}</span>
-                {active && (
-                  <span className="w-1 h-1 rounded-full bg-[#1E2A5E] dark:bg-indigo-400 mt-1 animate-spring-pop" />
-                )}
-              </button>
-            );
-          })}
+                  <span className="text-[10px] mt-1 leading-none tracking-tight">
+                    {item.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </nav>
 

@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarCheck2, ShieldCheck, Sparkles, Upload } from 'lucide-react';
+import { ArrowRight, CalendarCheck2, ShieldCheck, Upload } from 'lucide-react';
 import React, { useRef, useState } from 'react';
 import { APP_META } from '../types/attendly';
 import { triggerCelebrateFX, triggerSparkleFX, triggerTapFX } from '../utils/fx';
@@ -7,13 +7,11 @@ import { TactileButton } from './InteractiveUI';
 
 interface SplashWelcomeProps {
   onStartSetup: () => void;
-  onExploreSample: () => void;
   onImportBackup: (rawJson: string) => void;
 }
 
 export const SplashWelcome: React.FC<SplashWelcomeProps> = ({
   onStartSetup,
-  onExploreSample,
   onImportBackup,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -133,20 +131,6 @@ export const SplashWelcome: React.FC<SplashWelcomeProps> = ({
         >
           Start Setup (3–5 min)
           <ArrowRight className="w-4 h-4" />
-        </TactileButton>
-
-        <TactileButton
-          type="button"
-          sound="none"
-          rippleColor="rgba(99, 102, 241, 0.22)"
-          onClick={(e) => {
-            triggerSparkleFX(e, 'Sample Loaded! ✨');
-            onExploreSample();
-          }}
-          className="w-full py-3.5 px-5 rounded-2xl bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 font-bold text-sm border border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-700 shadow-xs"
-        >
-          <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-          Explore with Sample Data
         </TactileButton>
 
         <TactileButton

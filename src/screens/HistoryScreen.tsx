@@ -25,30 +25,36 @@ interface HistoryScreenProps {
 }
 
 const DOT_COLOR: Record<ClassEventStatus, string> = {
-  present: 'bg-emerald-500',
-  absent: 'bg-red-500',
-  cancelled: 'bg-amber-500',
+  present: 'bg-teal-500',
+  absent: 'bg-orange-400',
+  duty_leave: 'bg-sky-500',
+  medical_leave: 'bg-rose-400',
+  cancelled: 'bg-amber-400',
   no_official: 'bg-slate-400',
-  event: 'bg-indigo-500',
-  replacement: 'bg-blue-500',
+  event: 'bg-violet-400',
+  replacement: 'bg-blue-400',
 };
 
 const BADGE_STYLE: Record<ClassEventStatus, string> = {
-  present: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
-  absent: 'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300',
-  cancelled: 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300',
-  no_official: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
-  event: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300',
-  replacement: 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300',
+  present: 'bg-teal-50/90 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300',
+  absent: 'bg-orange-50/90 text-orange-700 dark:bg-orange-950/60 dark:text-orange-300',
+  duty_leave: 'bg-sky-50/90 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300',
+  medical_leave: 'bg-rose-50/90 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300',
+  cancelled: 'bg-amber-50/90 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300',
+  no_official: 'bg-slate-100/90 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+  event: 'bg-violet-50/90 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300',
+  replacement: 'bg-blue-50/90 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300',
 };
 
 const STATUS_TEXT: Record<ClassEventStatus, string> = {
   present: 'Present',
   absent: 'Absent',
-  cancelled: 'Cancelled',
-  no_official: 'No Official Attendance',
-  event: 'Event / Auditorium',
-  replacement: 'Replacement',
+  duty_leave: 'Duty Leave',
+  medical_leave: 'Medical Leave',
+  cancelled: 'Holiday / Cancelled',
+  no_official: 'Not Recorded',
+  event: 'College Event',
+  replacement: 'Substituted',
 };
 
 export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onOpenMarkSheet }) => {
@@ -138,7 +144,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onOpenMarkSheet })
           onClick={() =>
             setViewMode((v) => (v === 'calendar' ? 'timeline' : 'calendar'))
           }
-          className="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-xs"
+          className="px-3 py-2 rounded-xl glass-card text-xs font-bold text-slate-700 dark:text-slate-200 shadow-xs"
         >
           {viewMode === 'calendar' ? (
             <>
@@ -155,13 +161,13 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onOpenMarkSheet })
       </div>
 
       {/* Legend */}
-      <div className="rounded-2xl bg-white dark:bg-slate-900 p-3 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-wrap gap-x-3 gap-y-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+      <div className="glass-card rounded-2xl p-3 flex flex-wrap gap-x-3 gap-y-1.5 text-[11px] text-slate-600 dark:text-slate-300">
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-emerald-500" />
+          <span className="w-2 h-2 rounded-full bg-teal-500" />
           Present
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-red-500" />
+          <span className="w-2 h-2 rounded-full bg-orange-400" />
           Absent
         </span>
         <span className="inline-flex items-center gap-1.5">
@@ -189,7 +195,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onOpenMarkSheet })
       {viewMode === 'calendar' ? (
         <>
           {/* Month Grid */}
-          <section className="rounded-2xl bg-white dark:bg-slate-900 p-4 border border-slate-200/80 dark:border-slate-800 shadow-xs">
+          <section className="glass-card rounded-2xl p-4">
             <div className="flex items-center justify-between mb-3">
               <button
                 type="button"
@@ -292,7 +298,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onOpenMarkSheet })
           {/* Selected Date Detail */}
           <section
             key={selectedDate}
-            className="rounded-2xl bg-white dark:bg-slate-900 p-4 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-3 animate-fade-slide-up"
+            className="glass-card rounded-2xl p-4 space-y-3 animate-fade-slide-up"
           >
             <div className="flex items-center justify-between gap-2">
               <div>
@@ -314,7 +320,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onOpenMarkSheet })
                     date: selectedDate,
                   })
                 }
-                className="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-xs font-bold"
+                className="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 accent-text text-xs font-bold"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Add Record
@@ -429,7 +435,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onOpenMarkSheet })
                         {g.slots.map((s) => formatTime12h(s.startTime)).join(', ')}
                       </span>
                     </div>
-                    <span className="font-bold text-indigo-700 dark:text-indigo-300">
+                    <span className="font-bold accent-text">
                       Mark
                     </span>
                   </button>
@@ -462,7 +468,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onOpenMarkSheet })
                 }}
                 className={`tactile-btn px-3 py-1.5 rounded-full text-xs font-bold shrink-0 border transition ${
                   statusFilter === val
-                    ? 'bg-[#1E2A5E] dark:bg-indigo-600 text-white border-transparent shadow-xs'
+                    ? 'accent-bg border-transparent shadow-xs'
                     : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800'
                 }`}
               >
@@ -472,7 +478,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onOpenMarkSheet })
           </div>
 
           {timelineEvents.length === 0 ? (
-            <div className="rounded-2xl bg-white dark:bg-slate-900 p-6 border border-slate-200/80 dark:border-slate-800 text-center text-xs text-slate-500">
+            <div className="glass-card rounded-2xl p-6 border border-slate-200/80 dark:border-slate-800 text-center text-xs text-slate-500">
               No matching records found.
             </div>
           ) : (
@@ -495,7 +501,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onOpenMarkSheet })
                         event: ev,
                       });
                     }}
-                    className="interactive-card w-full text-left rounded-2xl bg-white dark:bg-slate-900 p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-xs flex items-start justify-between gap-2"
+                    className="interactive-card w-full text-left glass-card rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-xs flex items-start justify-between gap-2"
                   >
                     <div>
                       <p className="text-[11px] font-semibold text-slate-400">

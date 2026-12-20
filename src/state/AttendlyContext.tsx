@@ -6,7 +6,6 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import { createSampleData } from '../data/sampleData';
 import {
   computeOfficialCorrectionOffsets,
   computeOverallStats,
@@ -85,7 +84,6 @@ interface AttendlyContextValue {
 
   // Mutations
   completeOnboarding: (nextData: AttendlyData) => void;
-  loadSampleData: () => void;
   startFreshOnboarding: () => void;
   updateProfile: (patch: Partial<CollegeProfile>) => void;
   addSubject: (input: AddSubjectInput) => Subject;
@@ -203,13 +201,6 @@ export const AttendlyProvider: React.FC<{ children: React.ReactNode }> = ({
     setActiveTab('home');
     setSelectedSubjectId(null);
   }, []);
-
-  const loadSampleData = useCallback(() => {
-    setData((prev) => createSampleData(prev.settings.darkMode));
-    setActiveTab('home');
-    setSelectedSubjectId(null);
-    showToast('Loaded sample semester data in Attendly.');
-  }, [showToast]);
 
   const startFreshOnboarding = useCallback(() => {
     setData((prev) => createEmptyAttendlyData(prev.settings.darkMode));
@@ -371,6 +362,8 @@ export const AttendlyProvider: React.FC<{ children: React.ReactNode }> = ({
       const statusLabel: Record<ClassEvent['status'], string> = {
         present: 'Marked Present',
         absent: 'Marked Absent',
+        duty_leave: 'Marked Duty Leave',
+        medical_leave: 'Marked Medical Leave',
         no_official: 'Marked No Official Attendance',
         cancelled: 'Marked Cancelled',
         event: 'Saved College Event',
@@ -418,7 +411,7 @@ export const AttendlyProvider: React.FC<{ children: React.ReactNode }> = ({
             isOfficiallyCounted: false,
             officialUnitsTotal: 0,
             officialUnitsPresent: 0,
-            exclusionReason: 'Split from 1-unit/day group — choose attendance per period.',
+            exclusionReason: 'Split from 1-unit/day group â€” choose attendance per period.',
             affectsOfficialTotals: true,
             createdAt: nowIso,
             updatedAt: nowIso,
@@ -569,7 +562,6 @@ export const AttendlyProvider: React.FC<{ children: React.ReactNode }> = ({
         overallStats,
         safeLeaveSummary,
         completeOnboarding,
-        loadSampleData,
         startFreshOnboarding,
         updateProfile,
         addSubject,

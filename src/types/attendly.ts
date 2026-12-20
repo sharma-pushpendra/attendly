@@ -2,7 +2,7 @@ export const APP_META = {
   name: 'Attendly',
   tagline: 'Smart College Attendance Planner',
   packageId: 'com.pushpendra.attendly',
-  version: '1.0.1',
+  version: '1.1.0',
   schemaVersion: 1,
 } as const;
 
@@ -55,6 +55,8 @@ export interface TimetableSlot {
 export type ClassEventStatus =
   | 'present'
   | 'absent'
+  | 'duty_leave'
+  | 'medical_leave'
   | 'no_official'
   | 'cancelled'
   | 'event'
@@ -103,6 +105,8 @@ export interface OfficialCorrection {
 export interface ReminderSettings {
   afterClassReminder: boolean;
   afterClassTime: string; // HH:mm
+  classStartReminder?: boolean;
+  classStartDelayMinutes?: number; // minutes after class starts (default 5)
   unmarkedReminder: boolean;
   lowAttendanceAlert: boolean;
   browserNotificationsEnabled: boolean;
@@ -112,7 +116,6 @@ export interface AppSettings {
   darkMode: boolean;
   reminders: ReminderSettings;
   onboardingCompleted: boolean;
-  isSampleData: boolean;
   lastBackupAt?: string;
 }
 

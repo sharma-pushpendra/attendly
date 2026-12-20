@@ -5,7 +5,7 @@ import {
   type SoundEffectType,
 } from '../utils/fx';
 
-// 1. TactileButton — Pointer-origin ripple + spring physics + sound/haptic
+// 1. TactileButton — Crisp press physics, subtle ripple, and filtered sound/haptic
 interface TactileButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   sound?: SoundEffectType | 'none';
@@ -29,8 +29,8 @@ export const TactileButton: React.FC<TactileButtonProps> = ({
   onClick,
   sound = 'tap',
   haptic = true,
-  rippleColor = 'rgba(255, 255, 255, 0.35)',
-  shimmer = false,
+  rippleColor = 'rgba(255, 255, 255, 0.24)',
+  shimmer: _shimmer,
   disabled,
   ...rest
 }) => {
@@ -39,18 +39,18 @@ export const TactileButton: React.FC<TactileButtonProps> = ({
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (disabled) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const size = Math.max(rect.width, rect.height) * 1.45;
+    const size = Math.max(rect.width, rect.height) * 1.4;
     const x = e.clientX ? e.clientX - rect.left - size / 2 : rect.width / 2 - size / 2;
     const y = e.clientY ? e.clientY - rect.top - size / 2 : rect.height / 2 - size / 2;
     const id = ++rippleCounter;
 
-    setRipples((prev) => [...prev.slice(-3), { id, x, y, size }]);
+    setRipples((prev) => [...prev.slice(-2), { id, x, y, size }]);
     window.setTimeout(() => {
       setRipples((prev) => prev.filter((r) => r.id !== id));
-    }, 520);
+    }, 460);
 
     if (sound !== 'none') playSound(sound);
-    if (haptic) triggerHaptic(10);
+    if (haptic) triggerHaptic(8);
 
     onClick?.(e);
   };
@@ -60,9 +60,7 @@ export const TactileButton: React.FC<TactileButtonProps> = ({
       {...rest}
       disabled={disabled}
       onClick={handleClick}
-      className={`tactile-btn relative overflow-hidden select-none ${
-        shimmer ? 'btn-shimmer' : ''
-      } ${className}`}
+      className={`tactile-btn relative overflow-hidden select-none ${className}`}
     >
       {ripples.map((r) => (
         <span
@@ -84,7 +82,101 @@ export const TactileButton: React.FC<TactileButtonProps> = ({
   );
 };
 
-// 2. AnimatedCounter — Smooth spring-eased number rolling
+// 2. ModernSwitch — Crisp iOS/Linear-style spring toggle switch
+interface ModernSwitchProps {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  ariaLabel?: string;
+}
+
+export const ModernSwitch: React.FC<ModernSwitchProps> = ({
+  checked,
+  onChange,
+  ariaLabel,
+}) => {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={ariaLabel}
+      onClick={() => {
+        playSound('toggle');
+        triggerHaptic(10);
+        onChange(!checked);
+      }}
+      className={`relative inline-flex h-[26px] w-[46px] shrink-0 items-center rounded-full p-[2.5px] transition-colors duration-200 focus:outline-none ${
+        checked ? 'accent-bg' : 'bg-slate-200 dark:bg-slate-700'
+      }`}
+    >
+      <span
+        className={`h-[21px] w-[21px] rounded-full bg-white shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+          checked ? 'translate-x-[20px]' : 'translate-x-0'
+        }`}
+      />
+    </button>
+  );
+};
+
+// 3. ModernSlider — Sleek tactile range slider with filled progress track & tick sound
+interface ModernSliderProps {
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  suffix?: string;
+  label?: string;
+  onChange: (value: number) => void;
+}
+
+export const ModernSlider: React.FC<ModernSliderProps> = ({
+  value,
+  min,
+  max,
+  step = 1,
+  suffix = '',
+  label,
+  onChange,
+}) => {
+  const pct = max > min ? ((value - min) / (max - min)) * 100 : 0;
+
+  return (
+    <div className="space-y-2">
+      {label && (
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+            {label}
+          </span>
+          <span className="text-xs font-bold tabular-nums px-2 py-0.5 rounded-md accent-soft-bg">
+            {value}
+            {suffix}
+          </span>
+        </div>
+      )}
+      <div className="relative flex items-center py-1">
+        <input
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          onChange={(e) => {
+            const next = Number(e.target.value);
+            playSound('tick');
+            triggerHaptic(6);
+            onChange(next);
+          }}
+          className="modern-slider"
+          style={{
+            background: `linear-gradient(to right, var(--accent) 0%, var(--accent) ${pct}%, rgba(148,163,184,0.28) ${pct}%, rgba(148,163,184,0.28) 100%)`,
+          }}
+        />
+      </div>
+    </div>
+  );
+};
+
+// 4. AnimatedCounter — Smooth eased number roll
 interface AnimatedCounterProps {
   value: number | null;
   suffix?: string;
@@ -111,17 +203,15 @@ export const AnimatedCounter: React.FC<AnimatedCounterProps> = ({
       return;
     }
 
-    const duration = 420;
+    const duration = 380;
     const start = performance.now();
     let rafId = 0;
 
     const tick = (now: number) => {
       const elapsed = now - start;
       const progress = Math.min(1, elapsed / duration);
-      // Ease out cubic
       const eased = 1 - Math.pow(1 - progress, 3);
-      const current = from + (to - from) * eased;
-      setDisplay(current);
+      setDisplay(from + (to - from) * eased);
       if (progress < 1) {
         rafId = requestAnimationFrame(tick);
       } else {
@@ -148,7 +238,7 @@ export const AnimatedCounter: React.FC<AnimatedCounterProps> = ({
   );
 };
 
-// 3. AttendanceRing — Animated SVG circular progress gauge with target notch
+// 5. AttendanceRing — Crisp minimal SVG gauge with target notch
 interface AttendanceRingProps {
   percentage: number | null;
   target: number;
@@ -161,8 +251,8 @@ interface AttendanceRingProps {
 export const AttendanceRing: React.FC<AttendanceRingProps> = ({
   percentage,
   target,
-  size = 92,
-  strokeWidth = 8,
+  size = 84,
+  strokeWidth = 7,
   variant = 'hero',
   health = 'safe',
 }) => {
@@ -171,7 +261,6 @@ export const AttendanceRing: React.FC<AttendanceRingProps> = ({
   const pct = percentage === null ? 0 : Math.min(100, Math.max(0, percentage));
   const offset = circumference - (pct / 100) * circumference;
 
-  // Target marker angle (starts at -90deg top)
   const targetAngleRad = ((target / 100) * 360 - 90) * (Math.PI / 180);
   const cx = size / 2;
   const cy = size / 2;
@@ -181,20 +270,20 @@ export const AttendanceRing: React.FC<AttendanceRingProps> = ({
   const strokeColor =
     variant === 'hero'
       ? pct >= target
-        ? '#34D399'
+        ? '#5EEAD4'
         : pct >= target - 5
-          ? '#FBBF24'
-          : '#FB7185'
+          ? '#FCD34D'
+          : '#FDBA74'
       : health === 'critical'
-        ? '#EF4444'
+        ? '#EA580C'
         : health === 'warning'
-          ? '#F59E0B'
+          ? '#D97706'
           : health === 'safe'
-            ? '#10B981'
+            ? '#0D9488'
             : '#94A3B8';
 
   const trackColor =
-    variant === 'hero' ? 'rgba(255,255,255,0.16)' : 'rgba(148,163,184,0.22)';
+    variant === 'hero' ? 'rgba(255,255,255,0.14)' : 'rgba(148,163,184,0.2)';
 
   return (
     <div
@@ -202,7 +291,6 @@ export const AttendanceRing: React.FC<AttendanceRingProps> = ({
       style={{ width: size, height: size }}
     >
       <svg width={size} height={size} className="overflow-visible">
-        {/* Track */}
         <circle
           cx={cx}
           cy={cy}
@@ -211,7 +299,6 @@ export const AttendanceRing: React.FC<AttendanceRingProps> = ({
           stroke={trackColor}
           strokeWidth={strokeWidth}
         />
-        {/* Animated Progress Arc */}
         <circle
           cx={cx}
           cy={cy}
@@ -224,18 +311,14 @@ export const AttendanceRing: React.FC<AttendanceRingProps> = ({
           strokeDashoffset={offset}
           transform={`rotate(-90 ${cx} ${cy})`}
           style={{
-            transition: 'stroke-dashoffset 650ms cubic-bezier(0.22, 1, 0.36, 1), stroke 300ms ease',
-            filter: `drop-shadow(0 0 6px ${strokeColor}66)`,
+            transition: 'stroke-dashoffset 600ms cubic-bezier(0.22, 1, 0.36, 1), stroke 260ms ease',
           }}
         />
-        {/* Target Notch Dot */}
         <circle
           cx={markerX}
           cy={markerY}
-          r={3.2}
-          fill={variant === 'hero' ? '#FFFFFF' : '#1E2A5E'}
-          stroke={variant === 'hero' ? '#1E2A5E' : '#FFFFFF'}
-          strokeWidth={1.5}
+          r={2.8}
+          fill={variant === 'hero' ? '#FFFFFF' : '#0F172A'}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
@@ -245,19 +328,10 @@ export const AttendanceRing: React.FC<AttendanceRingProps> = ({
           decimals={percentage !== null && !Number.isInteger(percentage) ? 1 : 0}
           className={
             variant === 'hero'
-              ? 'text-lg font-extrabold tracking-tight text-white leading-none'
-              : 'text-base font-extrabold tracking-tight text-slate-900 dark:text-white leading-none'
+              ? 'text-base font-bold tracking-tight text-white leading-none'
+              : 'text-sm font-bold tracking-tight text-slate-900 dark:text-white leading-none'
           }
         />
-        <span
-          className={
-            variant === 'hero'
-              ? 'text-[9px] font-semibold text-indigo-200/90 mt-0.5 uppercase tracking-wider'
-              : 'text-[9px] font-semibold text-slate-400 mt-0.5 uppercase tracking-wider'
-          }
-        >
-          {percentage === null ? 'New' : pct >= target ? 'Safe' : 'Alert'}
-        </span>
       </div>
     </div>
   );

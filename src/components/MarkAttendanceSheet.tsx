@@ -1,8 +1,10 @@
 import {
   AlertCircle,
+  Award,
   Ban,
   CheckCircle2,
   ClipboardList,
+  HeartPulse,
   RefreshCw,
   Sparkles,
   Split,
@@ -26,7 +28,7 @@ import {
   triggerSparkleFX,
   triggerTapFX,
 } from '../utils/fx';
-import { TactileButton } from './InteractiveUI';
+import { ModernSwitch, TactileButton } from './InteractiveUI';
 
 export interface MarkSheetTarget {
   mode: 'scheduled_group' | 'edit_event' | 'ad_hoc';
@@ -51,37 +53,49 @@ const STATUS_ITEMS: {
     status: 'present',
     label: 'Present',
     sub: 'Attended class',
-    icon: <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />,
+    icon: <CheckCircle2 className="w-4 h-4 text-teal-600 dark:text-teal-400" />,
   },
   {
     status: 'absent',
     label: 'Absent',
     sub: 'Missed class',
-    icon: <XCircle className="w-4 h-4 text-red-600 dark:text-red-400" />,
+    icon: <XCircle className="w-4 h-4 text-orange-600 dark:text-orange-400" />,
   },
   {
-    status: 'no_official',
-    label: 'No Official Attendance',
-    sub: 'Class held, not recorded',
-    icon: <ClipboardList className="w-4 h-4 text-slate-500" />,
+    status: 'duty_leave',
+    label: 'Duty Leave',
+    sub: 'Sports, NCC, fest, or college work',
+    icon: <Award className="w-4 h-4 text-sky-600 dark:text-sky-400" />,
+  },
+  {
+    status: 'medical_leave',
+    label: 'Medical Leave',
+    sub: 'Sick leave / doctor note',
+    icon: <HeartPulse className="w-4 h-4 text-rose-500 dark:text-rose-400" />,
   },
   {
     status: 'cancelled',
-    label: 'Cancelled / Teacher Absent',
-    sub: 'Does not affect %',
+    label: 'Holiday / Cancelled',
+    sub: 'No class or mass bunk',
     icon: <Ban className="w-4 h-4 text-amber-600 dark:text-amber-400" />,
   },
   {
+    status: 'no_official',
+    label: 'Not Recorded',
+    sub: 'Class held, no roll call',
+    icon: <ClipboardList className="w-4 h-4 text-slate-500" />,
+  },
+  {
     status: 'event',
-    label: 'College Event / Activity',
-    sub: 'Auditorium or event day',
-    icon: <Sparkles className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />,
+    label: 'College Event',
+    sub: 'Seminar or auditorium',
+    icon: <Sparkles className="w-4 h-4 accent-text" />,
   },
   {
     status: 'replacement',
-    label: 'Replacement / Substitution',
+    label: 'Substituted',
     sub: 'Another teacher took slot',
-    icon: <RefreshCw className="w-4 h-4 text-blue-600 dark:text-blue-400" />,
+    icon: <RefreshCw className="w-4 h-4 text-slate-600 dark:text-slate-300" />,
   },
 ];
 
@@ -114,6 +128,11 @@ export const MarkAttendanceSheet: React.FC<MarkAttendanceSheetProps> = ({
   );
   const [manualCounted, setManualCounted] = useState<boolean>(
     existing ? existing.isOfficiallyCounted : true
+  );
+  const [leaveCountedAsPresent, setLeaveCountedAsPresent] = useState<boolean>(
+    existing && (existing.status === 'duty_leave' || existing.status === 'medical_leave')
+      ? existing.isOfficiallyCounted
+      : false
   );
   const [eventTitle, setEventTitle] = useState<string>(existing?.eventTitle ?? '');
   const [note, setNote] = useState<string>(existing?.note ?? '');
@@ -154,6 +173,11 @@ export const MarkAttendanceSheet: React.FC<MarkAttendanceSheetProps> = ({
       setSubjectId(subj?.id ?? '');
       setStatus(ev?.status ?? 'present');
       setManualCounted(ev ? ev.isOfficiallyCounted : true);
+      setLeaveCountedAsPresent(
+        ev && (ev.status === 'duty_leave' || ev.status === 'medical_leave')
+          ? ev.isOfficiallyCounted
+          : false
+      );
       setEventTitle(ev?.eventTitle ?? '');
       setNote(ev?.note ?? '');
       setRepTeacher(ev?.replacementInfo?.replacementTeacherName ?? '');
@@ -181,26 +205,37 @@ export const MarkAttendanceSheet: React.FC<MarkAttendanceSheetProps> = ({
       officialUnitsTotal = isOfficiallyCounted ? 1 : 0;
       officialUnitsPresent = isOfficiallyCounted ? 1 : 0;
       if (!isOfficiallyCounted) {
-        exclusionReason = 'Marked as not officially counted (manual daily rule).';
+        exclusionReason = 'Not officially counted (manual rule).';
       }
-      triggerPresentFX(e, '+1 Present! ✨');
+      triggerPresentFX(e);
     } else if (status === 'absent') {
       isOfficiallyCounted = isManualRule ? manualCounted : true;
       officialUnitsTotal = isOfficiallyCounted ? 1 : 0;
       officialUnitsPresent = 0;
       if (!isOfficiallyCounted) {
-        exclusionReason = 'Marked as not officially counted (manual daily rule).';
+        exclusionReason = 'Not officially counted (manual rule).';
       }
-      triggerAbsentFX(e, 'Logged Absent');
+      triggerAbsentFX(e);
+    } else if (status === 'duty_leave' || status === 'medical_leave') {
+      isOfficiallyCounted = leaveCountedAsPresent;
+      officialUnitsTotal = leaveCountedAsPresent ? 1 : 0;
+      officialUnitsPresent = leaveCountedAsPresent ? 1 : 0;
+      if (!leaveCountedAsPresent) {
+        exclusionReason =
+          status === 'duty_leave'
+            ? 'Duty Leave — tracked separately to claim later.'
+            : 'Medical Leave — tracked separately to claim later.';
+      }
+      triggerSparkleFX(e);
     } else if (status === 'no_official') {
-      exclusionReason = 'Attendance was not officially recorded for this session.';
+      exclusionReason = 'Attendance not recorded.';
       triggerTapFX(e, 'pop');
     } else if (status === 'cancelled') {
-      exclusionReason = 'Class cancelled / teacher absent.';
-      triggerSparkleFX(e, 'Class Cancelled ✌️');
+      exclusionReason = 'Holiday / Cancelled / Mass Bunk.';
+      triggerSparkleFX(e);
     } else if (status === 'event') {
-      exclusionReason = 'College event / auditorium / activity — stored separately.';
-      triggerSparkleFX(e, 'Event Logged 🎉');
+      exclusionReason = 'College event — stored separately.';
+      triggerSparkleFX(e);
     } else if (status === 'replacement') {
       const canCountReplacement = Boolean(repCounted && repSubjectId);
       isOfficiallyCounted = canCountReplacement;
@@ -208,8 +243,7 @@ export const MarkAttendanceSheet: React.FC<MarkAttendanceSheetProps> = ({
       officialUnitsPresent =
         canCountReplacement && repOutcome === 'present' ? 1 : 0;
       if (!canCountReplacement) {
-        exclusionReason =
-          'Replacement class only — did not change any subject’s official attendance.';
+        exclusionReason = 'Substituted class — not counted in official total.';
       }
       triggerTapFX(e, 'success');
     }
@@ -229,7 +263,7 @@ export const MarkAttendanceSheet: React.FC<MarkAttendanceSheetProps> = ({
       isOfficiallyCounted,
       officialUnitsTotal,
       officialUnitsPresent,
-      eventTitle: status === 'event' ? eventTitle.trim() || 'College Event / Activity' : undefined,
+      eventTitle: status === 'event' ? eventTitle.trim() || 'College Event' : undefined,
       replacementInfo:
         status === 'replacement'
           ? {
@@ -252,32 +286,30 @@ export const MarkAttendanceSheet: React.FC<MarkAttendanceSheetProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/55 backdrop-blur-sm p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/50 backdrop-blur-sm p-0 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md bg-white dark:bg-slate-900 rounded-t-[28px] sm:rounded-[28px] p-5 shadow-2xl border border-slate-200/80 dark:border-slate-800 animate-sheet-up max-h-[90vh] overflow-y-auto"
+        className="w-full max-w-md glass-card rounded-t-[28px] sm:rounded-[28px] p-5 max-h-[88vh] overflow-y-auto animate-sheet-up space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Bottom-sheet handle pill */}
-        <div className="w-10 h-1 rounded-full bg-slate-200 dark:bg-slate-700 mx-auto mb-3.5 sm:hidden" />
+        <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-600 mx-auto sm:hidden" />
 
-        <div className="flex items-start justify-between gap-3 mb-4">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-wider accent-text">
               {formatDisplayDate(target.date)}
             </p>
-            <h3 className="text-lg font-extrabold text-slate-900 dark:text-white mt-0.5">
-              {status === 'event'
-                ? 'College Event / Activity'
-                : activeSubject?.name ?? 'Mark Class Attendance'}
+            <h3 className="text-base font-bold text-slate-900 dark:text-white truncate">
+              {group
+                ? group.subject.name
+                : existing?.eventTitle || activeSubject?.name || 'Log class'}
             </h3>
             {group && (
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 {group.slots
                   .map((s) => `${formatTime12h(s.startTime)}–${formatTime12h(s.endTime)}`)
-                  .join(' & ')}
-                {group.isGroupedOnePerDay ? ' · 1 official unit/day rule' : ''}
+                  .join(' · ')}
               </p>
             )}
           </div>
@@ -287,48 +319,23 @@ export const MarkAttendanceSheet: React.FC<MarkAttendanceSheetProps> = ({
               playSound('tap');
               onClose();
             }}
-            className="tactile-btn p-2 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="tactile-btn p-1.5 rounded-xl bg-slate-900/6 dark:bg-white/10 text-slate-500"
             aria-label="Close"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* One-per-day split option */}
-        {group && group.isGroupedOnePerDay && activeSubject && (
-          <div className="mb-4 p-3 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200/70 dark:border-indigo-800/60 flex items-center justify-between gap-3">
-            <p className="text-xs text-indigo-950 dark:text-indigo-200">
-              Grouped {group.slots.length} periods into 1 daily unit.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                playSound('whoosh');
-                splitOnePerDayGroup(
-                  target.date,
-                  activeSubject.id,
-                  group.slots.map((s) => s.id)
-                );
-                onClose();
-              }}
-              className="tactile-btn px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 text-xs font-semibold border border-indigo-200 dark:border-indigo-700 inline-flex items-center gap-1 shrink-0"
-            >
-              <Split className="w-3.5 h-3.5" />
-              Count separately
-            </button>
-          </div>
-        )}
-
-        {/* Subject picker for ad-hoc past-date entries */}
+        {/* Subject picker for ad-hoc or editing */}
         {target.mode === 'ad_hoc' && status !== 'event' && data.subjects.length > 0 && (
-          <div className="mb-4">
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+          <div>
+            <label className="block text-xs font-medium text-slate-500 mb-1">
               Subject
             </label>
             <select
               value={subjectId}
               onChange={(e) => setSubjectId(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white"
+              className="w-full px-3 py-2.5 rounded-xl bg-white/75 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-700/80 text-xs text-slate-900 dark:text-white"
             >
               {data.subjects.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -339,8 +346,8 @@ export const MarkAttendanceSheet: React.FC<MarkAttendanceSheetProps> = ({
           </div>
         )}
 
-        {/* Status grid */}
-        <div className="grid grid-cols-2 gap-2 mb-4">
+        {/* Status Grid */}
+        <div className="grid grid-cols-2 gap-2">
           {STATUS_ITEMS.map((item) => {
             const active = status === item.status;
             return (
@@ -349,22 +356,22 @@ export const MarkAttendanceSheet: React.FC<MarkAttendanceSheetProps> = ({
                 type="button"
                 onClick={() => {
                   playSound('tick');
-                  triggerHaptic(10);
+                  triggerHaptic(8);
                   setStatus(item.status);
                 }}
-                className={`tactile-btn p-3 rounded-2xl border text-left transition-all ${
+                className={`tactile-btn text-left p-2.5 rounded-xl border transition-all ${
                   active
-                    ? 'border-[#1E2A5E] dark:border-indigo-500 bg-indigo-50/80 dark:bg-indigo-950/55 ring-2 ring-indigo-500/20 animate-spring-pop'
-                    : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 hover:bg-slate-100/70 dark:hover:bg-slate-800'
+                    ? 'border-slate-900 dark:border-white bg-white/85 dark:bg-white/12 shadow-xs'
+                    : 'border-transparent bg-slate-900/4 dark:bg-white/5'
                 }`}
               >
-                <div className="flex items-center gap-2 mb-1">
+                <div className="flex items-center gap-2">
                   {item.icon}
-                  <span className="text-xs font-bold text-slate-900 dark:text-white leading-tight">
+                  <span className="text-xs font-semibold text-slate-900 dark:text-white truncate">
                     {item.label}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 leading-tight">
                   {item.sub}
                 </p>
               </button>
@@ -372,214 +379,166 @@ export const MarkAttendanceSheet: React.FC<MarkAttendanceSheetProps> = ({
           })}
         </div>
 
-        {/* Manual counting rule toggle */}
-        {(status === 'present' || status === 'absent') && isManualRule && (
-          <div className="mb-4 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">
+        {/* Duty Leave / Medical Leave flexible college policy toggle */}
+        {(status === 'duty_leave' || status === 'medical_leave') && (
+          <div className="p-3 rounded-xl bg-slate-900/4 dark:bg-white/6 flex items-center justify-between gap-3">
             <div>
               <p className="text-xs font-semibold text-slate-900 dark:text-white">
-                Count this in official attendance?
+                Count as Present
               </p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                {activeSubject?.name} uses “Decide manually each day”.
+                Turn on if your college grants credit right away
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                playSound('toggle');
-                setManualCounted((v) => !v);
-              }}
-              className={`tactile-btn px-3 py-1.5 rounded-xl text-xs font-bold transition ${
-                manualCounted
-                  ? 'bg-[#1E2A5E] dark:bg-indigo-600 text-white'
-                  : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
-              }`}
-            >
-              {manualCounted ? 'Yes, Count' : 'No, Skip'}
-            </button>
-          </div>
-        )}
-
-        {/* College event fields */}
-        {status === 'event' && (
-          <div className="mb-4 p-3.5 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800/60 space-y-2.5 animate-fade-slide-up">
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-              Event / Activity Name
-            </label>
-            <input
-              type="text"
-              value={eventTitle}
-              onChange={(e) => setEventTitle(e.target.value)}
-              placeholder="e.g., Auditorium Seminar / Annual Fest"
-              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white"
+            <ModernSwitch
+              checked={leaveCountedAsPresent}
+              onChange={setLeaveCountedAsPresent}
+              ariaLabel="Count leave as present"
             />
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Stored separately in daily history. Does not automatically alter any subject’s
-              attendance percentage.
-            </p>
           </div>
         )}
 
-        {/* Replacement / Substitution class rules */}
-        {status === 'replacement' && (
-          <div className="mb-4 p-3.5 rounded-2xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/60 space-y-3 animate-fade-slide-up">
-            <div className="flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
-              <p className="text-xs text-slate-700 dark:text-slate-200">
-                Original slot: <strong>{activeSubject?.name ?? 'Scheduled class'}</strong>.
-                Replacement classes do <strong>not</strong> count toward another subject’s
-                attendance unless you confirm below.
-              </p>
+        {/* Manual counting rule toggle */}
+        {isManualRule && (status === 'present' || status === 'absent') && (
+          <div className="p-3 rounded-xl bg-slate-900/4 dark:bg-white/6 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 accent-text shrink-0" />
+              <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
+                Count in official attendance
+              </span>
             </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                Replacement Subject (Optional)
-              </label>
-              <select
-                value={repSubjectId}
-                onChange={(e) => setRepSubjectId(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white"
-              >
-                <option value="">General substitution / Other</option>
-                {data.subjects.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                Replacement Teacher Name
-              </label>
-              <input
-                type="text"
-                value={repTeacher}
-                onChange={(e) => setRepTeacher(e.target.value)}
-                placeholder="e.g., Dr. Nandini Iyer"
-                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white"
-              />
-            </div>
-
-            <div className="space-y-2 pt-1">
-              <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">
-                Was this class officially counted for the replacement subject?
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  playSound('tick');
-                  setRepCounted(false);
-                }}
-                className={`tactile-btn w-full text-left px-3 py-2.5 rounded-xl border text-xs font-medium transition ${
-                  !repCounted
-                    ? 'border-[#1E2A5E] dark:border-indigo-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-semibold'
-                    : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
-                }`}
-              >
-                No, replacement only (Default — percentages unchanged)
-              </button>
-              <button
-                type="button"
-                disabled={!repSubjectId}
-                onClick={() => {
-                  playSound('tick');
-                  setRepCounted(true);
-                }}
-                className={`tactile-btn w-full text-left px-3 py-2.5 rounded-xl border text-xs font-medium transition disabled:opacity-50 ${
-                  repCounted && repSubjectId
-                    ? 'border-[#1E2A5E] dark:border-indigo-500 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-semibold'
-                    : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
-                }`}
-              >
-                Yes, count it as one official attendance unit for the selected subject
-              </button>
-
-              {repCounted && repSubjectId && (
-                <div className="flex gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playSound('tick');
-                      setRepOutcome('present');
-                    }}
-                    className={`tactile-btn flex-1 py-2 rounded-xl text-xs font-semibold border ${
-                      repOutcome === 'present'
-                        ? 'bg-emerald-600 text-white border-transparent'
-                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                    }`}
-                  >
-                    Present (+1/+1)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playSound('tick');
-                      setRepOutcome('absent');
-                    }}
-                    className={`tactile-btn flex-1 py-2 rounded-xl text-xs font-semibold border ${
-                      repOutcome === 'absent'
-                        ? 'bg-red-600 text-white border-transparent'
-                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                    }`}
-                  >
-                    Absent (0/+1)
-                  </button>
-                </div>
-              )}
-            </div>
+            <ModernSwitch
+              checked={manualCounted}
+              onChange={setManualCounted}
+              ariaLabel="Count in official attendance"
+            />
           </div>
         )}
 
-        {/* Exclusion explanation if editing an excluded event */}
-        {existing?.exclusionReason && !existing.isOfficiallyCounted && (
-          <div className="mb-4 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300">
-            <strong>Why excluded:</strong> {existing.exclusionReason}
-          </div>
-        )}
-
-        {/* Optional Note */}
-        <div className="mb-5">
-          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-            Note (Optional)
-          </label>
+        {/* Event title */}
+        {status === 'event' && (
           <input
             type="text"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="Optional remark for your log"
-            className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white"
+            value={eventTitle}
+            onChange={(e) => setEventTitle(e.target.value)}
+            placeholder="Event title (e.g. Tech Fest, Seminar)"
+            className="w-full px-3 py-2.5 rounded-xl bg-white/75 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-700/80 text-xs text-slate-900 dark:text-white"
           />
-        </div>
+        )}
 
-        <div className="flex gap-2.5">
+        {/* Replacement details */}
+        {status === 'replacement' && (
+          <div className="p-3 rounded-xl bg-slate-900/4 dark:bg-white/6 space-y-2.5">
+            <input
+              type="text"
+              value={repTeacher}
+              onChange={(e) => setRepTeacher(e.target.value)}
+              placeholder="Substitute teacher (optional)"
+              className="w-full px-3 py-2 rounded-lg bg-white/80 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
+            />
+            <select
+              value={repSubjectId}
+              onChange={(e) => setRepSubjectId(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg bg-white/80 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
+            >
+              <option value="">Which subject was taught? (optional)</option>
+              {data.subjects.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-slate-700 dark:text-slate-200">
+                Count for substituted subject
+              </span>
+              <ModernSwitch
+                checked={repCounted}
+                onChange={setRepCounted}
+                ariaLabel="Count for substituted subject"
+              />
+            </div>
+            {repCounted && (
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRepOutcome('present')}
+                  className={`flex-1 py-1.5 rounded-lg text-xs font-semibold ${
+                    repOutcome === 'present'
+                      ? 'bg-teal-600 text-white'
+                      : 'bg-white/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  Present
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRepOutcome('absent')}
+                  className={`flex-1 py-1.5 rounded-lg text-xs font-semibold ${
+                    repOutcome === 'absent'
+                      ? 'bg-slate-800 text-white'
+                      : 'bg-white/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  Absent
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Note */}
+        <input
+          type="text"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Add a short note (optional)"
+          className="w-full px-3 py-2.5 rounded-xl bg-white/75 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-700/80 text-xs text-slate-900 dark:text-white"
+        />
+
+        {/* Split grouped one-per-day option */}
+        {group && group.isGroupedOnePerDay && group.slots.length > 1 && (
+          <button
+            type="button"
+            onClick={() => {
+              playSound('pop');
+              splitOnePerDayGroup(
+                target.date,
+                group.subject.id,
+                group.slots.map((s) => s.id)
+              );
+              onClose();
+            }}
+            className="w-full py-2 rounded-xl bg-slate-900/5 dark:bg-white/8 text-xs font-medium text-slate-600 dark:text-slate-300 inline-flex items-center justify-center gap-1.5"
+          >
+            <Split className="w-3.5 h-3.5" />
+            Split into {group.slots.length} separate periods
+          </button>
+        )}
+
+        {/* Footer Actions */}
+        <div className="flex items-center gap-2 pt-1">
           {existing && (
             <TactileButton
               type="button"
               sound="absent"
-              rippleColor="rgba(239, 68, 68, 0.25)"
               onClick={() => {
                 deleteEvent(existing.id);
                 onClose();
               }}
-              className="px-4 py-3 rounded-2xl bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 font-bold text-sm"
-              aria-label="Remove record"
+              className="p-2.5 rounded-xl bg-orange-500/10 text-orange-600 dark:text-orange-400"
+              aria-label="Delete entry"
             >
               <Trash2 className="w-4 h-4" />
-              Clear
             </TactileButton>
           )}
           <TactileButton
             type="button"
             sound="none"
-            haptic={false}
-            shimmer
             onClick={handleSave}
-            className="flex-1 py-3 rounded-2xl hero-mesh text-white font-bold text-sm shadow-md"
+            className="flex-1 py-2.5 rounded-xl accent-bg text-xs font-semibold"
           >
-            Save Attendance
+            Save
           </TactileButton>
         </div>
       </div>

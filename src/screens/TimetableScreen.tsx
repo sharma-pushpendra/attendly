@@ -12,10 +12,10 @@ import {
 import { playSound, triggerHaptic, triggerSparkleFX } from '../utils/fx';
 
 const TYPE_ACCENT: Record<SubjectType, string> = {
-  Theory: 'border-l-indigo-500',
-  Lab: 'border-l-emerald-500',
-  Tutorial: 'border-l-violet-500',
-  Other: 'border-l-amber-500',
+  Theory: 'border-l-teal-500',
+  Lab: 'border-l-sky-500',
+  Tutorial: 'border-l-amber-500',
+  Other: 'border-l-slate-400',
 };
 
 export const TimetableScreen: React.FC = () => {
@@ -114,7 +114,7 @@ export const TimetableScreen: React.FC = () => {
             Weekly Timetable
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Monday to Saturday class schedule
+            Your weekly class schedule
           </p>
         </div>
 
@@ -124,7 +124,7 @@ export const TimetableScreen: React.FC = () => {
             sound="toggle"
             rippleColor="rgba(99, 102, 241, 0.2)"
             onClick={() => setViewMode((v) => (v === 'day' ? 'week' : 'day'))}
-            className="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-xs"
+            className="px-3 py-2 rounded-xl glass-card text-xs font-bold text-slate-700 dark:text-slate-200 shadow-xs"
           >
             {viewMode === 'day' ? 'Week View' : 'Day View'}
           </TactileButton>
@@ -133,7 +133,7 @@ export const TimetableScreen: React.FC = () => {
             sound="pop"
             onClick={() => openAddModal(selectedDay)}
             disabled={data.subjects.length === 0}
-            className="px-3 py-2 rounded-xl bg-[#1E2A5E] dark:bg-indigo-600 text-white text-xs font-bold disabled:opacity-50 shadow-xs"
+            className="px-3 py-2 rounded-xl accent-bg text-xs font-bold disabled:opacity-50 shadow-xs"
           >
             <Plus className="w-3.5 h-3.5" />
             Add
@@ -159,14 +159,14 @@ export const TimetableScreen: React.FC = () => {
                   }}
                   className={`tactile-btn py-2.5 rounded-2xl border text-center transition-all ${
                     active
-                      ? 'bg-gradient-to-b from-[#1E2A5E] to-indigo-700 dark:from-indigo-500 dark:to-indigo-600 text-white border-transparent shadow-md shadow-indigo-900/20 animate-spring-pop'
-                      : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200/80 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700'
+                      ? 'accent-bg border-transparent shadow-xs animate-spring-pop'
+                      : 'glass-card text-slate-700 dark:text-slate-300'
                   }`}
                 >
                   <p className="text-xs font-extrabold">{DAY_NAMES_SHORT[day]}</p>
                   <p
                     className={`text-[10px] mt-0.5 ${
-                      active ? 'text-indigo-200' : 'text-slate-400'
+                      active ? 'opacity-80' : 'text-slate-400'
                     }`}
                   >
                     {count} cls
@@ -178,8 +178,8 @@ export const TimetableScreen: React.FC = () => {
 
           {/* Slots for selected day */}
           {daySlots.length === 0 ? (
-            <div className="rounded-2xl bg-white dark:bg-slate-900 p-6 border border-slate-200/80 dark:border-slate-800 text-center shadow-xs animate-fade-slide-up">
-              <Calendar className="w-8 h-8 text-indigo-400 mx-auto mb-2 animate-float-slow" />
+            <div className="glass-card rounded-2xl p-6 border border-slate-200/80 dark:border-slate-800 text-center shadow-xs animate-fade-slide-up">
+              <Calendar className="w-8 h-8 text-slate-400 mx-auto mb-2 animate-float-slow" />
               <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
                 No classes on {DAY_NAMES_FULL[selectedDay]}
               </p>
@@ -189,7 +189,7 @@ export const TimetableScreen: React.FC = () => {
                 rippleColor="rgba(99, 102, 241, 0.25)"
                 onClick={() => openAddModal(selectedDay)}
                 disabled={data.subjects.length === 0}
-                className="mt-3 px-4 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-xs font-bold"
+                className="mt-3 px-4 py-2 rounded-xl accent-soft-bg text-xs font-bold"
               >
                 + Add a period
               </TactileButton>
@@ -204,7 +204,7 @@ export const TimetableScreen: React.FC = () => {
                   <div
                     key={slot.id}
                     style={{ animationDelay: `${idx * 45}ms` }}
-                    className={`interactive-card rounded-2xl bg-white dark:bg-slate-900 p-4 border border-slate-200/80 dark:border-slate-800 border-l-4 ${accent} shadow-xs flex items-center justify-between gap-3 animate-fade-slide-up`}
+                    className={`interactive-card glass-card rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 border-l-4 ${accent} shadow-xs flex items-center justify-between gap-3 animate-fade-slide-up`}
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
@@ -264,10 +264,10 @@ export const TimetableScreen: React.FC = () => {
             return (
               <div
                 key={day}
-                className="rounded-2xl bg-white dark:bg-slate-900 p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-xs"
+                className="glass-card rounded-2xl p-3.5 "
               >
                 <div className="flex items-center justify-between mb-2">
-                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                  <h2 className="text-xs font-extrabold uppercase tracking-wider accent-text">
                     {DAY_NAMES_FULL[day]}
                   </h2>
                   <button
@@ -316,7 +316,7 @@ export const TimetableScreen: React.FC = () => {
           onClick={() => setShowSlotModal(false)}
         >
           <div
-            className="w-full max-w-md bg-white dark:bg-slate-900 rounded-t-[28px] sm:rounded-[28px] p-5 space-y-3.5 border border-slate-200 dark:border-slate-800 animate-sheet-up max-h-[90vh] overflow-y-auto shadow-2xl"
+            className="w-full max-w-md glass-card rounded-t-[28px] sm:rounded-[28px] p-5 space-y-3.5 border border-slate-200 dark:border-slate-800 animate-sheet-up max-h-[90vh] overflow-y-auto shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="w-10 h-1 rounded-full bg-slate-200 dark:bg-slate-700 mx-auto sm:hidden" />
@@ -365,7 +365,7 @@ export const TimetableScreen: React.FC = () => {
                     }}
                     className={`tactile-btn py-2 rounded-xl text-xs font-bold border ${
                       dayOfWeek === day
-                        ? 'bg-[#1E2A5E] dark:bg-indigo-600 text-white border-transparent'
+                        ? 'accent-bg border-transparent'
                         : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                     }`}
                   >
@@ -450,7 +450,7 @@ export const TimetableScreen: React.FC = () => {
               sound="none"
               shimmer
               onClick={handleSaveSlot}
-              className="w-full py-3 rounded-2xl hero-mesh text-white text-sm font-bold shadow-md"
+              className="w-full py-3 rounded-2xl accent-bg text-sm font-bold shadow-md"
             >
               {editingSlot ? 'Save Changes' : 'Add to Timetable'}
             </TactileButton>

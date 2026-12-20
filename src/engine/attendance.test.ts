@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createSampleData } from '../data/sampleData';
-import { validateAndNormalizeBackup } from '../storage/localStore';
+import { createEmptyAttendlyData, validateAndNormalizeBackup } from '../storage/localStore';
 import type { ClassEvent, CollegeProfile, Subject, TimetableSlot } from '../types/attendly';
 import {
   computeOfficialCorrectionOffsets,
@@ -290,12 +289,12 @@ describe('Attendly attendance calculation engine', () => {
     expect(sim.limitingSubject?.subject.name).toBe('Mathematics');
   });
 
-  it('creates valid sample data and round-trips through backup validation', () => {
-    const sample = createSampleData(false);
-    const json = JSON.stringify(sample);
+  it('creates clean empty data and round-trips through backup validation', () => {
+    const empty = createEmptyAttendlyData();
+    const json = JSON.stringify(empty);
     const restored = validateAndNormalizeBackup(JSON.parse(json));
     expect(restored.appName).toBe('Attendly');
     expect(restored.packageId).toBe('com.pushpendra.attendly');
-    expect(restored.subjects.length).toBeGreaterThanOrEqual(5);
+    expect(restored.subjects.length).toBe(0);
   });
 });
