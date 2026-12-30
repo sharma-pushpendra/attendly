@@ -170,11 +170,11 @@ export const PlanLeaveScreen: React.FC = () => {
 
   const verdictStyle =
     verdict.tone === 'risk'
-      ? 'bg-orange-50/90 dark:bg-orange-950/45 border-orange-200/80 dark:border-orange-800/60'
+      ? 'bg-[#FFF3F0] dark:bg-[#2E1B18] border-[#F46149]/35'
       : verdict.tone === 'caution'
         ? 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-200/80 dark:border-amber-800/60'
         : verdict.tone === 'safe'
-          ? 'bg-teal-50/90 dark:bg-teal-950/45 border-teal-200/80 dark:border-teal-800/60'
+          ? 'bg-[#F4FCE3] dark:bg-[#1E2912] border-[#C5ED72]'
           : 'glass-card';
 
   const verdictIconBg =

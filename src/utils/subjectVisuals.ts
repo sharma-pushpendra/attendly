@@ -19,36 +19,37 @@ export interface SubjectVisual {
   barHex: string;
 }
 
+// Curated warm campus palette: Coral, Lime, Lavender, Charcoal-Amber, Mint, Rose
 const PALETTE: Omit<SubjectVisual, 'Icon'>[] = [
   {
-    bgClass: 'bg-violet-500/15 dark:bg-violet-400/18',
-    textClass: 'text-violet-600 dark:text-violet-300',
-    barHex: '#8B5CF6',
+    bgClass: 'bg-[#F46149]/14 dark:bg-[#F46149]/20',
+    textClass: 'text-[#D94B34] dark:text-[#FF8A75]',
+    barHex: '#F46149',
   },
   {
-    bgClass: 'bg-cyan-500/15 dark:bg-cyan-400/18',
-    textClass: 'text-cyan-600 dark:text-cyan-300',
-    barHex: '#06B6D4',
+    bgClass: 'bg-[#DCD2FF]/75 dark:bg-[#DCD2FF]/18',
+    textClass: 'text-[#4C358C] dark:text-[#DCD2FF]',
+    barHex: '#7C65D6',
   },
   {
-    bgClass: 'bg-indigo-500/15 dark:bg-indigo-400/18',
-    textClass: 'text-indigo-600 dark:text-indigo-300',
-    barHex: '#6366F1',
+    bgClass: 'bg-[#C5ED72]/55 dark:bg-[#C5ED72]/18',
+    textClass: 'text-[#314A0A] dark:text-[#C5ED72]',
+    barHex: '#65A30D',
   },
   {
-    bgClass: 'bg-sky-500/15 dark:bg-sky-400/18',
-    textClass: 'text-sky-600 dark:text-sky-300',
-    barHex: '#0EA5E9',
+    bgClass: 'bg-amber-100 dark:bg-amber-500/18',
+    textClass: 'text-amber-800 dark:text-amber-300',
+    barHex: '#D97706',
   },
   {
-    bgClass: 'bg-fuchsia-500/15 dark:bg-fuchsia-400/18',
-    textClass: 'text-fuchsia-600 dark:text-fuchsia-300',
-    barHex: '#C026D3',
+    bgClass: 'bg-sky-100 dark:bg-sky-500/18',
+    textClass: 'text-sky-800 dark:text-sky-300',
+    barHex: '#0284C7',
   },
   {
-    bgClass: 'bg-teal-500/15 dark:bg-teal-400/18',
-    textClass: 'text-teal-600 dark:text-teal-300',
-    barHex: '#14B8A6',
+    bgClass: 'bg-emerald-100 dark:bg-emerald-500/18',
+    textClass: 'text-emerald-800 dark:text-emerald-300',
+    barHex: '#059669',
   },
 ];
 
@@ -60,7 +61,9 @@ function hashName(input: string): number {
   return h;
 }
 
-export function getSubjectVisual(subject: Pick<Subject, 'name' | 'type' | 'id'>): SubjectVisual {
+export function getSubjectVisual(
+  subject: Pick<Subject, 'name' | 'type' | 'id'>
+): SubjectVisual {
   const name = subject.name.toLowerCase();
   let Icon: LucideIcon = BookOpen;
 
@@ -68,7 +71,11 @@ export function getSubjectVisual(subject: Pick<Subject, 'name' | 'type' | 'id'>)
     Icon = FlaskConical;
   } else if (/(math|calc|algebra|stat|prob|discrete)/.test(name)) {
     Icon = Calculator;
-  } else if (/(code|prog|dsa|data struct|algo|dbms|os|web|java|python|c\+\+|ppsc|software|computer)/.test(name)) {
+  } else if (
+    /(code|prog|dsa|data struct|algo|dbms|os|web|java|python|c\+\+|ppsc|software|computer)/.test(
+      name
+    )
+  ) {
     Icon = Code2;
   } else if (/(phys|chem|elec|bio|science|quantum)/.test(name)) {
     Icon = Atom;

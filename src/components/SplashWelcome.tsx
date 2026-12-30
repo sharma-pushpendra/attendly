@@ -35,7 +35,7 @@ export const SplashWelcome: React.FC<SplashWelcomeProps> = ({
   };
 
   return (
-    <div className="relative min-h-screen overflow-hidden flex flex-col justify-between bg-[#F4F6FB] dark:bg-[#090E1C] px-5 py-8 max-w-md mx-auto">
+    <div className="relative min-h-screen overflow-hidden flex flex-col justify-between bg-[#FAF8F3] dark:bg-[#161618] px-5 py-8 max-w-md mx-auto">
       {/* Ambient floating gradient orbs */}
       <div
         className="pointer-events-none absolute -top-20 -right-16 w-60 h-60 rounded-full bg-indigo-400/15 dark:bg-indigo-500/15 blur-3xl animate-float-slow"
@@ -127,7 +127,7 @@ export const SplashWelcome: React.FC<SplashWelcomeProps> = ({
           shimmer
           sound="whoosh"
           onClick={onStartSetup}
-          className="w-full py-3.5 px-5 rounded-2xl hero-mesh text-white font-bold text-sm shadow-lg shadow-indigo-900/25"
+          className="w-full py-3.5 px-5 rounded-2xl accent-bg font-bold text-sm shadow-md"
         >
           Start Setup (3–5 min)
           <ArrowRight className="w-4 h-4" />

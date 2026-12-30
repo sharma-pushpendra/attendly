@@ -174,7 +174,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     }
     const delay = data.settings.reminders.classStartDelayMinutes ?? 5;
     const sent = await sendBrowserNotification(
-      'Mark Attendance Â· Class Reminder',
+      'Mark Attendance · Class Reminder',
       `Class started ${delay} min ago. Tap to mark Present or Absent.`
     );
     showToast(
@@ -317,7 +317,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </div>
       </section>
 
-      {/* Per-Class Check-in Notifications (Monâ€“Fri) */}
+      {/* Per-Class Check-in Notifications (Mon–Fri) */}
       <section className="glass-card rounded-2xl p-4 space-y-3.5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -381,6 +381,14 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             Semester
           </h2>
         </div>
+
+        <input
+          type="text"
+          value={data.profile.studentName ?? ''}
+          onChange={(e) => updateProfile({ studentName: e.target.value })}
+          placeholder="Your name (shown on Home greeting)"
+          className="w-full px-3 py-2.5 rounded-xl bg-[#FAF8F3] dark:bg-[#161618] border border-black/10 dark:border-white/10 text-xs font-medium text-[#202124] dark:text-white focus:outline-none"
+        />
 
         <div className="grid grid-cols-2 gap-2.5">
           <input
@@ -584,7 +592,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   {s.name}
                 </p>
                 <p className="text-[11px] text-slate-500">
-                  {s.type} Â· {s.targetPercentage}%
+                  {s.type} · {s.targetPercentage}%
                 </p>
               </button>
               <button
@@ -696,7 +704,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       <div className="flex items-center justify-center gap-2.5 pt-2 pb-1 text-slate-500 dark:text-slate-400">
         <AttendlyLogo size={24} className="rounded-md opacity-85" />
         <span className="text-xs font-medium">
-          {APP_META.name} Â· v{APP_META.version}
+          {APP_META.name} · v{APP_META.version}
         </span>
       </div>
     </div>

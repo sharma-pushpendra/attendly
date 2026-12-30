@@ -306,7 +306,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onOpenMarkSheet })
 
                 <div className="relative pt-4 pb-1">
                   <div
-                    className="pointer-events-none absolute left-0 right-0 border-t border-dashed border-cyan-500/45 dark:border-cyan-400/40"
+                    className="pointer-events-none absolute left-0 right-0 border-t border-dashed border-[#202124]/25 dark:border-white/25"
                     style={{ bottom: `${28 + Math.round((defaultTarget / 100) * 104)}px` }}
                   />
                   <div className="grid grid-cols-6 gap-2 items-end h-[132px]">
@@ -327,8 +327,8 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onOpenMarkSheet })
                                   w.pct === null
                                     ? 'rgba(148,163,184,0.28)'
                                     : isLow
-                                      ? 'linear-gradient(180deg, #FB923C 0%, #EA580C 100%)'
-                                      : 'linear-gradient(180deg, #22D3EE 0%, #7C3AED 100%)',
+                                      ? '#F46149'
+                                      : '#65A30D',
                               }}
                             />
                           </div>
@@ -366,8 +366,8 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onOpenMarkSheet })
                             style={{
                               width: `${m.pct ?? 0}%`,
                               background: isLow
-                                ? 'linear-gradient(90deg, #F97316, #FB923C)'
-                                : 'linear-gradient(90deg, #7C3AED, #06B6D4)',
+                                ? '#F46149'
+                                : '#65A30D',
                             }}
                           />
                         </div>

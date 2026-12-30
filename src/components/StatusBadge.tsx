@@ -8,9 +8,9 @@ interface StatusBadgeProps {
 
 // Soft campus-friendly status tones (no harsh stock-market red/green)
 const STYLES: Record<AttendanceHealth, string> = {
-  safe: 'bg-teal-50/90 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300',
+  safe: 'campus-lime-pill',
   warning: 'bg-amber-50/90 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300',
-  critical: 'bg-orange-50/90 text-orange-700 dark:bg-orange-950/60 dark:text-orange-300',
+  critical: 'bg-[#F46149]/14 text-[#D94B34] dark:bg-[#F46149]/22 dark:text-[#FF8A75]',
   unstarted: 'bg-slate-100/90 text-slate-600 dark:bg-slate-800/80 dark:text-slate-300',
 };
 

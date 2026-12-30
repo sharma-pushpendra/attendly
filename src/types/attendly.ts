@@ -2,7 +2,7 @@ export const APP_META = {
   name: 'Attendly',
   tagline: 'Smart College Attendance Planner',
   packageId: 'com.pushpendra.attendly',
-  version: '1.2.1',
+  version: '2.0.0',
   schemaVersion: 1,
 } as const;
 
@@ -15,6 +15,7 @@ export type SubjectType = 'Theory' | 'Lab' | 'Tutorial' | 'Other';
 export type AttendanceHealth = 'safe' | 'warning' | 'critical' | 'unstarted';
 
 export interface CollegeProfile {
+  studentName?: string;
   collegeName: string;
   semesterName: string;
   semesterStartDate: string; // YYYY-MM-DD or ''

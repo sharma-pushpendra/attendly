@@ -5,7 +5,6 @@ import {
   Check,
   ChevronRight,
   Coffee,
-  Flame,
   HelpCircle,
   MoreHorizontal,
   Plus,
@@ -25,7 +24,6 @@ import { getScheduledActionGroupsForDate } from '../engine/attendance';
 import { useAttendly } from '../state/AttendlyContext';
 import type { ScheduledActionGroup } from '../types/attendly';
 import { formatDisplayDate, formatTime12h, getTodayISO } from '../utils/dates';
-import { getSubjectVisual } from '../utils/subjectVisuals';
 import {
   playSound,
   triggerAbsentFX,
@@ -34,6 +32,7 @@ import {
   triggerSparkleFX,
   triggerTapFX,
 } from '../utils/fx';
+import { getSubjectVisual } from '../utils/subjectVisuals';
 
 interface HomeScreenProps {
   onOpenMarkSheet: (target: MarkSheetTarget) => void;
@@ -44,27 +43,43 @@ const EVENT_STATUS_LABELS: Record<string, string> = {
   absent: 'Absent',
   duty_leave: 'Duty Leave',
   medical_leave: 'Medical',
-  no_official: 'No count',
+  no_official: 'Not recorded',
   cancelled: 'Holiday',
   event: 'Event',
-  replacement: 'Replaced',
+  replacement: 'Substituted',
 };
+
+function getGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+function getInitials(name?: string): string {
+  const clean = (name ?? '').trim();
+  if (!clean) return 'ST';
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenMarkSheet }) => {
   const {
     data,
-    subjectStatsList,
     overallStats,
+    subjectStatsList,
     safeLeaveSummary,
-    markAttendance,
     setActiveTab,
     setSelectedSubjectId,
+    markAttendance,
     showToast,
   } = useAttendly();
 
   const [showHowCalc, setShowHowCalc] = useState(false);
   const [shakingKey, setShakingKey] = useState<string | null>(null);
   const [poppingKey, setPoppingKey] = useState<string | null>(null);
+  const lastMarkRef = useRef<{ key: string; at: number } | null>(null);
 
   const todayIso = getTodayISO();
 
@@ -79,61 +94,69 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenMarkSheet }) => {
     [todayIso, data.subjects, data.timetable, data.events]
   );
 
-  const presentStreak = useMemo(() => {
-    const counted = data.events
-      .filter((e) => e.isOfficiallyCounted)
-      .sort((a, b) => b.date.localeCompare(a.date));
-    let streak = 0;
-    for (const ev of counted) {
-      if (ev.officialUnitsPresent > 0) streak += 1;
-      else break;
-    }
-    return streak;
-  }, [data.events]);
-
-  // Option 5: Exam / Semester Countdown (only shown when semesterEndDate is set)
+  // Exam / Semester Countdown (auto-hidden if semesterEndDate is empty)
   const examCountdown = useMemo(() => {
-    const end = data.profile.semesterEndDate;
-    if (!end) return null;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const endDate = new Date(
-      Number(end.slice(0, 4)),
-      Number(end.slice(5, 7)) - 1,
-      Number(end.slice(8, 10))
-    );
-    const diffDays = Math.ceil(
-      (endDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
-    );
+    const endStr = data.profile.semesterEndDate;
+    if (!endStr) return null;
+    const endDt = new Date(`${endStr}T23:59:59`);
+    if (Number.isNaN(endDt.getTime())) return null;
+    const now = new Date();
+    const diffDays = Math.ceil((endDt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
     if (diffDays < 0) return null;
 
     const totalRecoveryNeeded = subjectStatsList.reduce(
-      (sum, s) => sum + (s.health === 'critical' ? s.recoveryNeededCount : 0),
+      (sum, s) => sum + (Number.isFinite(s.recoveryNeededCount) ? s.recoveryNeededCount : 0),
       0
     );
+
     return { diffDays, totalRecoveryNeeded };
   }, [data.profile.semesterEndDate, subjectStatsList]);
 
-  const markedTodayCount = todayGroups.filter((g) => Boolean(g.existingEvent)).length;
-  const unmarkedTodayCount = todayGroups.length - markedTodayCount;
+  const unmarkedTodayCount = todayGroups.filter((g) => !g.existingEvent).length;
+  const markedTodayCount = todayGroups.length - unmarkedTodayCount;
   const todayProgressPct =
     todayGroups.length === 0
       ? 100
       : Math.round((markedTodayCount / todayGroups.length) * 100);
 
-  const attentionList = subjectStatsList.filter(
-    (s) => s.health === 'critical' || s.health === 'warning'
-  );
-
-  const lastMarkRef = useRef<{ key: string; at: number } | null>(null);
   const criticalSubjects = subjectStatsList.filter((s) => s.health === 'critical');
+
+  const studentName = (data.profile.studentName ?? '').trim();
+  const firstName = studentName ? studentName.split(/\s+/)[0] : '';
+
+  // Single non-repetitive contextual insight
+  const primaryInsight = useMemo(() => {
+    if (criticalSubjects.length > 0) {
+      const top = criticalSubjects[0];
+      return {
+        tone: 'coral' as const,
+        label:
+          criticalSubjects.length === 1
+            ? `${top.subject.name} is at ${top.percentage ?? 0}%`
+            : `${criticalSubjects.length} subjects below target`,
+        detail:
+          Number.isFinite(top.recoveryNeededCount) && top.recoveryNeededCount > 0
+            ? `Attend next ${top.recoveryNeededCount} class${top.recoveryNeededCount === 1 ? '' : 'es'} in ${top.subject.name} to reach ${top.subject.targetPercentage}%`
+            : 'Tap a subject below to view recovery plan',
+        onClick: () => setSelectedSubjectId(top.subject.id),
+      };
+    }
+    if (overallStats.total > 0) {
+      return {
+        tone: 'lavender' as const,
+        label: safeLeaveSummary.headline,
+        detail: 'Preview upcoming leave days safely',
+        onClick: () => setActiveTab('plan_leave'),
+      };
+    }
+    return null;
+  }, [criticalSubjects, overallStats.total, safeLeaveSummary.headline, setSelectedSubjectId, setActiveTab]);
 
   const handleQuickMark = (
     group: ScheduledActionGroup,
     choice: 'present' | 'absent',
     e: React.MouseEvent
   ) => {
-    // Prevent accidental double-tap duplicates & no-op re-marks
     const now = Date.now();
     if (
       lastMarkRef.current &&
@@ -147,6 +170,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenMarkSheet }) => {
       return;
     }
     lastMarkRef.current = { key: `${group.groupKey}:${choice}`, at: now };
+
     if (group.subject.countingRule === 'manual') {
       triggerTapFX(e, 'pop');
       onOpenMarkSheet({
@@ -162,7 +186,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenMarkSheet }) => {
 
     if (choice === 'present') {
       setPoppingKey(group.groupKey);
-      window.setTimeout(() => setPoppingKey(null), 320);
+      window.setTimeout(() => setPoppingKey(null), 240);
       if (willCompleteToday) {
         triggerCelebrateFX(e);
       } else {
@@ -170,7 +194,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenMarkSheet }) => {
       }
     } else {
       setShakingKey(group.groupKey);
-      window.setTimeout(() => setShakingKey(null), 300);
+      window.setTimeout(() => setShakingKey(null), 240);
       triggerAbsentFX(e);
     }
 
@@ -189,7 +213,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenMarkSheet }) => {
     });
   };
 
-  // Option 2: 1-Tap Holiday / Mass Bunk for all remaining classes today
+  // 1-Tap Holiday / Mass Bunk for all remaining classes today
   const handleMarkDayHoliday = (e: React.MouseEvent) => {
     const targets = todayGroups.filter((g) => !g.existingEvent);
     if (targets.length === 0) return;
@@ -214,138 +238,138 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenMarkSheet }) => {
 
   return (
     <div className="space-y-5 pb-4 animate-fade-slide-up">
+      {/* Personalized Greeting + Initials Avatar */}
+      <div className="flex items-center justify-between gap-3 pt-1">
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-[#5F6368] dark:text-slate-400">
+            {formatDisplayDate(todayIso)}
+          </p>
+          <h1 className="font-display text-[22px] font-extrabold text-[#202124] dark:text-white leading-tight truncate mt-0.5">
+            {getGreeting()}
+            {firstName ? `, ${firstName}` : ''}
+          </h1>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            playSound('tap');
+            setActiveTab('settings');
+          }}
+          className="tactile-btn w-11 h-11 rounded-2xl campus-lavender-pill font-display text-sm font-extrabold flex items-center justify-center shrink-0 shadow-xs"
+          aria-label="Edit profile"
+          title={studentName || 'Add your name in Settings'}
+        >
+          {getInitials(studentName)}
+        </button>
+      </div>
 
-      {/* Minimal Hero Card */}
-      <section className="relative overflow-hidden rounded-[26px] hero-surface text-white p-5 shadow-[0_16px_38px_-14px_rgba(15,23,42,0.55)] border border-white/15">
-        <div className="pointer-events-none absolute -top-12 -right-12 w-36 h-36 rounded-full bg-cyan-400/20 blur-2xl" aria-hidden="true" />
+      {/* Editorial Attendance Summary Card (Rich Charcoal + Coral/Lime Accent) */}
+      <section className="rounded-[26px] hero-surface text-white p-5 shadow-[0_12px_28px_-14px_rgba(32,33,36,0.45)]">
         <div className="flex items-center justify-between gap-4">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <p className="text-[11px] font-medium text-white/65 tracking-wide uppercase">
-                Overall
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-white/60">
+                Overall Attendance
+              </span>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/12 text-white/90">
+                Goal {overallStats.targetPercentage}%
+              </span>
+            </div>
+
+            <div className="flex items-baseline gap-2.5 mt-1.5">
+              <p className="font-display text-[42px] font-extrabold tracking-tight leading-none tabular-nums">
+                {overallStats.percentage === null ? (
+                  '—'
+                ) : (
+                  <AnimatedCounter value={overallStats.percentage} decimals={1} suffix="%" />
+                )}
               </p>
-              {presentStreak >= 2 && (
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/12 text-amber-200">
-                  <Flame className="w-2.5 h-2.5 text-amber-300" />
-                  {presentStreak}
-                </span>
-              )}
             </div>
 
-            <div className="flex items-baseline gap-2.5 mt-1">
-              <AnimatedCounter
-                value={overallStats.percentage}
-                suffix="%"
-                decimals={
-                  overallStats.percentage !== null &&
-                  !Number.isInteger(overallStats.percentage)
-                    ? 1
-                    : 0
-                }
-                className="text-[42px] leading-none font-bold tracking-tight"
-              />
+            <div className="flex items-center gap-3 mt-3 text-xs text-white/75">
+              <span className="tabular-nums font-medium">
+                <strong className="text-white">{overallStats.present}</strong> / {overallStats.total} classes
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  playSound('pop');
+                  setShowHowCalc(true);
+                }}
+                className="inline-flex items-center gap-1 text-[11px] text-white/60 hover:text-white transition"
+                aria-label="How it is calculated"
+              >
+                <HelpCircle className="w-3.5 h-3.5" />
+                Formula
+              </button>
             </div>
-
-            <p className="text-xs text-white/75 mt-2 leading-snug line-clamp-2">
-              {overallStats.statusMessage}
-            </p>
           </div>
 
           <AttendanceRing
             percentage={overallStats.percentage}
             target={overallStats.targetPercentage}
             size={88}
-            strokeWidth={6.5}
+            strokeWidth={7}
             variant="hero"
           />
         </div>
-
-        <div className="grid grid-cols-3 gap-2 mt-5 pt-3.5 border-t border-white/12">
-          <div>
-            <p className="text-base font-bold leading-tight">
-              <AnimatedCounter value={overallStats.present} />
-            </p>
-            <p className="text-[11px] text-white/60 mt-0.5">Attended</p>
-          </div>
-          <div>
-            <p className="text-base font-bold leading-tight">
-              <AnimatedCounter value={overallStats.total} />
-            </p>
-            <p className="text-[11px] text-white/60 mt-0.5">Classes</p>
-          </div>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-base font-bold leading-tight">
-                {overallStats.targetPercentage}%
-              </p>
-              <p className="text-[11px] text-white/60 mt-0.5">Goal</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                playSound('pop');
-                setShowHowCalc(true);
-              }}
-              className="p-1.5 rounded-full bg-white/10 text-white/70 hover:text-white transition"
-              aria-label="How it is calculated"
-            >
-              <HelpCircle className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
       </section>
 
-      {/* Low Attendance Alert Banner (real data, auto-hidden when all subjects are safe) */}
-      {criticalSubjects.length > 0 && (
-        <section className="rounded-2xl p-3.5 bg-orange-500/10 dark:bg-orange-500/12 border border-orange-400/30 space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <AlertCircle className="w-4 h-4 text-orange-500 dark:text-orange-400 shrink-0" />
-              <p className="text-xs font-bold text-orange-800 dark:text-orange-200 truncate">
-                {criticalSubjects.length === 1
-                  ? '1 subject below target'
-                  : `${criticalSubjects.length} subjects below target`}
+      {/* Single Contextual Insight (No duplicate banners) */}
+      {primaryInsight && (
+        <button
+          type="button"
+          onClick={(e) => {
+            triggerTapFX(e, 'whoosh');
+            primaryInsight.onClick();
+          }}
+          className={`interactive-card w-full text-left rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3 border ${
+            primaryInsight.tone === 'coral'
+              ? 'bg-[#FFF3F0] dark:bg-[#2E1B18] border-[#F46149]/30'
+              : 'bg-[#F4F0FF] dark:bg-[#231F33] border-[#DCD2FF] dark:border-[#DCD2FF]/20'
+          }`}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div
+              className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                primaryInsight.tone === 'coral'
+                  ? 'bg-[#F46149] text-white'
+                  : 'campus-lavender-pill'
+              }`}
+            >
+              {primaryInsight.tone === 'coral' ? (
+                <AlertCircle className="w-4 h-4" />
+              ) : (
+                <Umbrella className="w-4 h-4" />
+              )}
+            </div>
+            <div className="min-w-0">
+              <p className="text-[13px] font-bold text-[#202124] dark:text-white truncate">
+                {primaryInsight.label}
+              </p>
+              <p className="text-[11px] text-[#5F6368] dark:text-slate-300 truncate mt-0.5">
+                {primaryInsight.detail}
               </p>
             </div>
-            <span className="text-[10px] font-semibold text-orange-700/80 dark:text-orange-300/80 shrink-0">
-              Tap to fix
-            </span>
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            {criticalSubjects.map((sub) => (
-              <button
-                key={sub.subject.id}
-                type="button"
-                onClick={(e) => {
-                  triggerTapFX(e, 'whoosh');
-                  setSelectedSubjectId(sub.subject.id);
-                }}
-                className="tactile-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-orange-400/25 text-[11px] font-semibold text-slate-800 dark:text-slate-100"
-              >
-                <span className="truncate max-w-[130px]">{sub.subject.name}</span>
-                <span className="text-orange-600 dark:text-orange-400 font-bold tabular-nums">
-                  {sub.percentage ?? 0}%
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
+          <ChevronRight className="w-4 h-4 text-[#5F6368] dark:text-slate-400 shrink-0" />
+        </button>
       )}
 
-      {/* Option 5: Exam Countdown + Target Meter (auto-hidden if semester end date isn't set) */}
+      {/* Exam Countdown (auto-hidden when semester end date isn't set) */}
       {examCountdown && (
         <div className="glass-card rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl accent-soft-bg flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl campus-lime-pill flex items-center justify-center shrink-0">
               <CalendarClock className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <p className="text-[13px] font-semibold text-slate-900 dark:text-white truncate">
+              <p className="text-[13px] font-bold text-[#202124] dark:text-white truncate">
                 {examCountdown.diffDays === 0
                   ? 'Semester ends today'
                   : `${examCountdown.diffDays} days left in semester`}
               </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              <p className="text-[11px] text-[#5F6368] dark:text-slate-400 truncate">
                 {examCountdown.totalRecoveryNeeded > 0
                   ? `Attend ${examCountdown.totalRecoveryNeeded} more class${examCountdown.totalRecoveryNeeded === 1 ? '' : 'es'} to clear target`
                   : 'All subjects on track for exams'}
@@ -355,56 +379,26 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenMarkSheet }) => {
         </div>
       )}
 
-      {/* Safe Leave Frosted Row */}
-      <button
-        type="button"
-        onClick={(e) => {
-          triggerTapFX(e, 'whoosh');
-          setActiveTab('plan_leave');
-        }}
-        className="interactive-card glass-card w-full text-left rounded-2xl px-4 py-3.5 flex items-center justify-between gap-3"
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          <div
-            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-              safeLeaveSummary.safeDaysCount > 0
-                ? 'bg-teal-50/90 dark:bg-teal-950/60 text-teal-600 dark:text-teal-300'
-                : 'bg-amber-50/90 dark:bg-amber-950/60 text-amber-600 dark:text-amber-300'
-            }`}
-          >
-            <Umbrella className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-[13px] font-semibold text-slate-900 dark:text-white truncate">
-              {safeLeaveSummary.headline}
-            </p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Plan leave dates
-            </p>
-          </div>
-        </div>
-        <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
-      </button>
-
-      {/* Today's Classes */}
-      <section className="space-y-2.5">
+      {/* Compact Today's Class Timeline */}
+      <section className="space-y-3">
         <div className="flex items-center justify-between gap-2 px-0.5">
-          <div className="flex items-baseline gap-2 min-w-0">
-            <h2 className="text-[15px] font-bold text-slate-900 dark:text-white">
-              Today
+          <div className="flex items-center gap-2 min-w-0">
+            <h2 className="font-display text-base font-extrabold text-[#202124] dark:text-white">
+              Today&apos;s Classes
             </h2>
-            <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
-              {formatDisplayDate(todayIso)}
-            </span>
+            {todayGroups.length > 0 && (
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/10 text-[#5F6368] dark:text-slate-300 tabular-nums">
+                {markedTodayCount}/{todayGroups.length}
+              </span>
+            )}
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
-            {/* Option 2: 1-Tap Holiday / Mass Bunk button */}
             {unmarkedTodayCount > 0 && (
               <TactileButton
                 type="button"
                 sound="none"
                 onClick={handleMarkDayHoliday}
-                className="text-xs font-semibold text-amber-700 dark:text-amber-300 px-2.5 py-1.5 rounded-xl glass-card"
+                className="text-xs font-semibold text-[#202124] dark:text-amber-200 px-2.5 py-1.5 rounded-xl bg-amber-100/90 dark:bg-amber-500/15"
                 title="Mark all unmarked classes today as Holiday / Mass Bunk"
               >
                 <Coffee className="w-3.5 h-3.5" />
@@ -414,7 +408,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenMarkSheet }) => {
             <TactileButton
               type="button"
               sound="pop"
-              rippleColor="rgba(100, 116, 139, 0.2)"
+              rippleColor="rgba(244, 97, 73, 0.2)"
               onClick={() =>
                 onOpenMarkSheet({
                   mode: 'ad_hoc',
@@ -430,28 +424,25 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenMarkSheet }) => {
         </div>
 
         {todayGroups.length > 0 && (
-          <div className="flex items-center gap-2.5 px-0.5">
-            <div className="h-1 flex-1 rounded-full bg-slate-900/10 dark:bg-white/10 overflow-hidden">
-              <div
-                className="h-full rounded-full transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                style={{
-                  width: `${todayProgressPct}%`,
-                  backgroundColor:
-                    unmarkedTodayCount === 0 ? '#0D9488' : 'var(--accent)',
-                }}
-              />
-            </div>
-            <span className="text-[11px] font-medium text-slate-500 tabular-nums shrink-0">
-              {markedTodayCount}/{todayGroups.length}
-            </span>
+          <div className="h-1.5 rounded-full bg-black/6 dark:bg-white/10 overflow-hidden">
+            <div
+              className="h-full rounded-full transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              style={{
+                width: `${todayProgressPct}%`,
+                backgroundColor: unmarkedTodayCount === 0 ? '#65A30D' : 'var(--accent)',
+              }}
+            />
           </div>
         )}
 
         {todayGroups.length === 0 ? (
-          <div className="glass-card rounded-2xl p-6 text-center">
-            <CalendarDays className="w-6 h-6 text-slate-400 mx-auto mb-2" />
-            <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
-              No classes today
+          <div className="glass-card rounded-2xl p-6 text-center space-y-1.5">
+            <CalendarDays className="w-6 h-6 text-[#5F6368] dark:text-slate-400 mx-auto" />
+            <p className="text-sm font-bold text-[#202124] dark:text-white">
+              No classes scheduled today
+            </p>
+            <p className="text-xs text-[#5F6368] dark:text-slate-400">
+              Enjoy your free day or tap Extra to log an unscheduled class.
             </p>
           </div>
         ) : (
@@ -459,99 +450,119 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenMarkSheet }) => {
             {todayGroups.map((group, idx) => {
               const ev = group.existingEvent;
               const isMarked = Boolean(ev);
-              const timeSummary = group.slots
-                .map((s) => `${formatTime12h(s.startTime)}–${formatTime12h(s.endTime)}`)
-                .join(' · ');
+              const firstStart = group.slots[0]
+                ? formatTime12h(group.slots[0].startTime)
+                : '';
+              const lastEnd = group.slots[group.slots.length - 1]
+                ? formatTime12h(group.slots[group.slots.length - 1].endTime)
+                : '';
               const isShaking = shakingKey === group.groupKey;
               const isPopping = poppingKey === group.groupKey;
+              const visual = getSubjectVisual(group.subject);
 
               return (
                 <div
                   key={group.groupKey}
-                  style={{ animationDelay: `${idx * 35}ms` }}
-                  className={`interactive-card glass-card rounded-2xl p-3.5 animate-fade-slide-up ${
+                  style={{ animationDelay: `${Math.min(idx, 6) * 25}ms` }}
+                  className={`interactive-card glass-card rounded-2xl p-3.5 animate-fade-slide-up flex gap-3 ${
                     isShaking ? 'animate-shake-gentle' : ''
                   } ${isPopping ? 'animate-spring-pop' : ''}`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-[14px] font-semibold text-slate-900 dark:text-white truncate">
-                        {group.subject.name}
-                      </p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                        {timeSummary}
-                        {group.slots[0]?.roomNumber
-                          ? ` · ${group.slots[0].roomNumber}`
-                          : ''}
-                      </p>
-                    </div>
-
-                    {isMarked && ev && (
-                      <span
-                        className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full shrink-0 ${
-                          ev.status === 'present'
-                            ? 'bg-teal-50/90 text-teal-700 dark:bg-teal-950/70 dark:text-teal-300'
-                            : ev.status === 'absent'
-                              ? 'bg-orange-50/90 text-orange-700 dark:bg-orange-950/70 dark:text-orange-300'
-                              : ev.status === 'duty_leave'
-                                ? 'bg-sky-50/90 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300'
-                                : ev.status === 'medical_leave'
-                                  ? 'bg-rose-50/90 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300'
-                                  : 'bg-slate-100/90 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-                        }`}
-                      >
-                        {EVENT_STATUS_LABELS[ev.status] ?? ev.status}
-                      </span>
-                    )}
+                  {/* Compact Timeline Rail */}
+                  <div className="flex flex-col items-center pt-1 shrink-0">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full"
+                      style={{
+                        backgroundColor:
+                          ev?.status === 'present'
+                            ? '#65A30D'
+                            : ev?.status === 'absent'
+                              ? '#F46149'
+                              : visual.barHex,
+                      }}
+                    />
+                    <span className="w-[1.5px] flex-1 bg-black/8 dark:bg-white/10 mt-1.5 rounded-full" />
                   </div>
 
-                  <div className="flex items-center gap-2 mt-3">
-                    <TactileButton
-                      type="button"
-                      sound="none"
-                      haptic={false}
-                      rippleColor="rgba(13, 148, 136, 0.25)"
-                      onClick={(e) => handleQuickMark(group, 'present', e)}
-                      className={`flex-1 py-2.5 rounded-xl text-xs font-semibold ${
-                        ev?.status === 'present'
-                          ? 'bg-teal-600 text-white shadow-xs'
-                          : 'bg-teal-500/10 dark:bg-teal-400/15 text-teal-700 dark:text-teal-300'
-                      }`}
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                      Present
-                    </TactileButton>
-                    <TactileButton
-                      type="button"
-                      sound="none"
-                      haptic={false}
-                      rippleColor="rgba(234, 88, 12, 0.22)"
-                      onClick={(e) => handleQuickMark(group, 'absent', e)}
-                      className={`flex-1 py-2.5 rounded-xl text-xs font-semibold ${
-                        ev?.status === 'absent'
-                          ? 'bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900 shadow-xs'
-                          : 'bg-slate-900/6 dark:bg-white/10 text-slate-700 dark:text-slate-200'
-                      }`}
-                    >
-                      <X className="w-3.5 h-3.5" />
-                      Absent
-                    </TactileButton>
-                    <TactileButton
-                      type="button"
-                      sound="pop"
-                      rippleColor="rgba(100, 116, 139, 0.2)"
-                      onClick={() =>
-                        onOpenMarkSheet({
-                          mode: 'scheduled_group',
-                          date: todayIso,
-                          group,
-                        })
-                      }
-                      className="w-11 py-2.5 rounded-xl bg-slate-900/6 dark:bg-white/10 text-slate-600 dark:text-slate-300"
-                      aria-label={`More options for ${group.subject.name}`}
-                    >
-                      <MoreHorizontal className="w-4 h-4" />
-                    </TactileButton>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-[14px] font-bold text-[#202124] dark:text-white truncate">
+                          {group.subject.name}
+                        </p>
+                        <p className="text-[11px] font-medium text-[#5F6368] dark:text-slate-400 mt-0.5 truncate">
+                          {firstStart}–{lastEnd}
+                          {group.slots[0]?.roomNumber
+                            ? ` · ${group.slots[0].roomNumber}`
+                            : ''}
+                        </p>
+                      </div>
+
+                      {isMarked && ev && (
+                        <span
+                          className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full shrink-0 ${
+                            ev.status === 'present'
+                              ? 'campus-lime-pill'
+                              : ev.status === 'absent'
+                                ? 'bg-[#F46149]/15 text-[#D94B34] dark:text-[#FF8A75]'
+                                : ev.status === 'duty_leave' || ev.status === 'medical_leave'
+                                  ? 'campus-lavender-pill'
+                                  : 'bg-black/6 dark:bg-white/10 text-[#5F6368] dark:text-slate-300'
+                          }`}
+                        >
+                          {EVENT_STATUS_LABELS[ev.status] ?? ev.status}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2 mt-3">
+                      <TactileButton
+                        type="button"
+                        sound="none"
+                        haptic={false}
+                        rippleColor="rgba(101, 163, 13, 0.25)"
+                        onClick={(e) => handleQuickMark(group, 'present', e)}
+                        className={`flex-1 py-2.5 rounded-xl text-xs font-bold ${
+                          ev?.status === 'present'
+                            ? 'campus-lime-pill shadow-xs'
+                            : 'bg-[#C5ED72]/30 dark:bg-[#C5ED72]/14 text-[#2B4009] dark:text-[#C5ED72]'
+                        }`}
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        Present
+                      </TactileButton>
+                      <TactileButton
+                        type="button"
+                        sound="none"
+                        haptic={false}
+                        rippleColor="rgba(244, 97, 73, 0.22)"
+                        onClick={(e) => handleQuickMark(group, 'absent', e)}
+                        className={`flex-1 py-2.5 rounded-xl text-xs font-bold ${
+                          ev?.status === 'absent'
+                            ? 'bg-[#202124] dark:bg-[#F46149] text-white shadow-xs'
+                            : 'bg-black/5 dark:bg-white/10 text-[#202124] dark:text-slate-200'
+                        }`}
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        Absent
+                      </TactileButton>
+                      <TactileButton
+                        type="button"
+                        sound="pop"
+                        rippleColor="rgba(32, 33, 36, 0.14)"
+                        onClick={() =>
+                          onOpenMarkSheet({
+                            mode: 'scheduled_group',
+                            date: todayIso,
+                            group,
+                          })
+                        }
+                        className="w-11 py-2.5 rounded-xl bg-black/5 dark:bg-white/10 text-[#5F6368] dark:text-slate-300"
+                        aria-label={`More options for ${group.subject.name}`}
+                      >
+                        <MoreHorizontal className="w-4 h-4" />
+                      </TactileButton>
+                    </div>
                   </div>
                 </div>
               );
@@ -560,72 +571,29 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenMarkSheet }) => {
         )}
       </section>
 
-      {/* Needs Focus Strip */}
-      {attentionList.length > 0 && (
-        <section className="space-y-2">
-          <div className="flex items-center gap-1.5 px-0.5">
-            <AlertCircle className="w-3.5 h-3.5 text-amber-500" />
-            <h2 className="text-[13px] font-semibold text-slate-700 dark:text-slate-300">
-              Needs focus
-            </h2>
-          </div>
-
-          <div className="space-y-1.5">
-            {attentionList.map((item) => (
-              <button
-                key={item.subject.id}
-                type="button"
-                onClick={(e) => {
-                  triggerTapFX(e, 'whoosh');
-                  setSelectedSubjectId(item.subject.id);
-                }}
-                className="interactive-card glass-card w-full text-left rounded-2xl px-3.5 py-3 flex items-center justify-between gap-2"
-              >
-                <div className="min-w-0 flex items-center gap-2.5">
-                  <span
-                    className={`w-2 h-2 rounded-full shrink-0 ${
-                      item.health === 'critical' ? 'bg-orange-500' : 'bg-amber-500'
-                    }`}
-                  />
-                  <span className="text-[13px] font-semibold text-slate-900 dark:text-white truncate">
-                    {item.subject.name}
-                  </span>
-                </div>
-                <span
-                  className={`text-xs font-bold tabular-nums shrink-0 ${
-                    item.health === 'critical'
-                      ? 'text-orange-600 dark:text-orange-400'
-                      : 'text-amber-600 dark:text-amber-400'
-                  }`}
-                >
-                  {item.percentage === null ? '—' : `${item.percentage}%`}
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Subjects List */}
+      {/* Subjects List with Distinct Color Accents */}
       <section className="space-y-2.5">
         <div className="flex items-center justify-between px-0.5">
-          <h2 className="text-[15px] font-bold text-slate-900 dark:text-white">
-            Subjects
+          <h2 className="font-display text-base font-extrabold text-[#202124] dark:text-white">
+            Your Subjects
           </h2>
-          <span className="text-xs text-slate-500 tabular-nums">
-            {subjectStatsList.length}
+          <span className="text-xs font-semibold text-[#5F6368] dark:text-slate-400 tabular-nums">
+            {subjectStatsList.length} total
           </span>
         </div>
 
         {subjectStatsList.length === 0 ? (
-          <div className="glass-card rounded-2xl p-5 text-center">
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              No subjects yet
+          <div className="glass-card rounded-2xl p-6 text-center space-y-2">
+            <p className="text-sm font-bold text-[#202124] dark:text-white">
+              No subjects added yet
+            </p>
+            <p className="text-xs text-[#5F6368] dark:text-slate-400">
+              Add your semester subjects to start tracking attendance.
             </p>
             <TactileButton
               type="button"
               onClick={() => setActiveTab('settings')}
-              className="mt-3 px-4 py-2 rounded-xl accent-bg text-xs font-semibold"
+              className="mt-2 px-4 py-2.5 rounded-xl accent-bg text-xs font-bold"
             >
               Add subjects
             </TactileButton>
@@ -637,24 +605,31 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenMarkSheet }) => {
               const SubjectIcon = visual.Icon;
               const barColor =
                 item.health === 'critical'
-                  ? '#F97316'
+                  ? '#F46149'
                   : item.health === 'warning'
-                    ? '#F59E0B'
+                    ? '#D97706'
                     : item.health === 'safe'
                       ? visual.barHex
-                      : '#94A3B8';
+                      : '#9CA3AF';
 
               return (
                 <button
                   key={item.subject.id}
                   type="button"
-                  style={{ animationDelay: `${Math.min(idx, 6) * 28}ms` }}
+                  style={{ animationDelay: `${Math.min(idx, 6) * 25}ms` }}
                   onClick={(e) => {
                     triggerTapFX(e, 'whoosh');
                     setSelectedSubjectId(item.subject.id);
                   }}
-                  className="interactive-card glass-card w-full text-left rounded-2xl p-3.5 animate-fade-slide-up"
+                  className="interactive-card glass-card w-full text-left rounded-2xl p-3.5 pl-4 relative overflow-hidden animate-fade-slide-up"
                 >
+                  {/* Distinct Left Accent Strip */}
+                  <span
+                    className="absolute left-0 top-3 bottom-3 w-1 rounded-r-full"
+                    style={{ backgroundColor: visual.barHex }}
+                    aria-hidden="true"
+                  />
+
                   <div className="flex items-center justify-between gap-2.5">
                     <div className="min-w-0 flex items-center gap-2.5">
                       <div
@@ -664,27 +639,27 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenMarkSheet }) => {
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <h3 className="text-[14px] font-semibold text-slate-900 dark:text-white truncate">
+                          <h3 className="text-[14px] font-bold text-[#202124] dark:text-white truncate">
                             {item.subject.name}
                           </h3>
                           <StatusBadge health={item.health} />
                         </div>
                         {item.subject.code && (
-                          <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                          <p className="text-[10px] font-medium text-[#5F6368] dark:text-slate-400 truncate mt-0.5">
                             {item.subject.code} · {item.subject.type}
                           </p>
                         )}
                       </div>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
-                      <span className="text-[15px] font-bold tabular-nums text-slate-900 dark:text-white">
+                      <span className="font-display text-[17px] font-extrabold tabular-nums text-[#202124] dark:text-white">
                         {item.percentage === null ? '—' : `${item.percentage}%`}
                       </span>
-                      <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                      <ChevronRight className="w-4 h-4 text-[#5F6368] dark:text-slate-400" />
                     </div>
                   </div>
 
-                  <div className="relative h-1.5 rounded-full bg-slate-900/8 dark:bg-white/10 mt-3">
+                  <div className="relative h-1.5 rounded-full bg-black/7 dark:bg-white/10 mt-3">
                     <div
                       className="h-full rounded-full transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
                       style={{
@@ -693,13 +668,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenMarkSheet }) => {
                       }}
                     />
                     <div
-                      className="absolute top-[-2px] bottom-[-2px] w-[1.5px] bg-slate-700/60 dark:bg-white/60 rounded-full"
+                      className="absolute top-[-2px] bottom-[-2px] w-[1.5px] bg-[#202124]/60 dark:bg-white/60 rounded-full"
                       style={{ left: `${item.subject.targetPercentage}%` }}
                     />
                   </div>
 
-                  <div className="flex items-center justify-between mt-2 text-[11px] text-slate-500 dark:text-slate-400">
-                    <span className="tabular-nums">
+                  <div className="flex items-center justify-between mt-2 text-[11px] text-[#5F6368] dark:text-slate-400">
+                    <span className="tabular-nums font-medium">
                       {item.present}/{item.total}
                     </span>
                     <span className="truncate ml-3">{item.actionMessage}</span>

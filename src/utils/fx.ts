@@ -22,8 +22,8 @@ export type VisualFXType =
   | 'theme_wave'
   | 'rainbow';
 
-export type AccentThemeId = 'nebula' | 'ocean' | 'forest' | 'amber' | 'obsidian';
-export type CanvasThemeId = 'midnight' | 'aurora' | 'dusk' | 'sage' | 'sand' | 'mist';
+export type AccentThemeId = 'coral' | 'nebula' | 'ocean' | 'forest' | 'obsidian';
+export type CanvasThemeId = 'ivory' | 'sand' | 'dusk' | 'sage' | 'mist' | 'midnight';
 
 export interface FXEventDetail {
   type: VisualFXType;
@@ -68,6 +68,19 @@ export interface CanvasThemeSpec {
 }
 
 export const ACCENT_THEMES: Record<AccentThemeId, AccentThemeSpec> = {
+  coral: {
+    id: 'coral',
+    label: 'Coral',
+    swatch: '#F46149',
+    primary: '#F46149',
+    primaryDark: '#FF7862',
+    softLight: 'rgba(244, 97, 73, 0.12)',
+    softDark: 'rgba(255, 120, 98, 0.18)',
+    heroFrom: '#202124',
+    heroTo: '#2A2B30',
+    heroFromDark: '#202124',
+    heroToDark: '#2A2B30',
+  },
   nebula: {
     id: 'nebula',
     label: 'Nebula',
@@ -120,22 +133,21 @@ export const ACCENT_THEMES: Record<AccentThemeId, AccentThemeSpec> = {
     heroFromDark: '#0C2418',
     heroToDark: '#14532D',
   },
-  amber: {
-    id: 'amber',
-    label: 'Clay',
-    swatch: '#B45309',
-    primary: '#B45309',
-    primaryDark: '#FBBF24',
-    softLight: 'rgba(180, 83, 9, 0.11)',
-    softDark: 'rgba(251, 191, 36, 0.15)',
-    heroFrom: '#451A03',
-    heroTo: '#9A3412',
-    heroFromDark: '#2B1104',
-    heroToDark: '#7C2D12',
-  },
 };
 
 export const CANVAS_THEMES: Record<CanvasThemeId, CanvasThemeSpec> = {
+  ivory: {
+    id: 'ivory',
+    label: 'Ivory',
+    previewLight: '#FAF8F3',
+    previewDark: '#161618',
+    bgLight: '#FAF8F3',
+    bgDark: '#161618',
+    orb1Light: 'rgba(244, 97, 73, 0.06)',
+    orb2Light: 'rgba(220, 210, 255, 0.22)',
+    orb1Dark: 'rgba(244, 97, 73, 0.09)',
+    orb2Dark: 'rgba(220, 210, 255, 0.08)',
+  },
   midnight: {
     id: 'midnight',
     label: 'Navy',
@@ -147,18 +159,6 @@ export const CANVAS_THEMES: Record<CanvasThemeId, CanvasThemeSpec> = {
     orb2Light: 'rgba(6, 182, 212, 0.18)',
     orb1Dark: 'rgba(139, 92, 246, 0.22)',
     orb2Dark: 'rgba(34, 211, 238, 0.16)',
-  },
-  aurora: {
-    id: 'aurora',
-    label: 'Aurora',
-    previewLight: 'linear-gradient(135deg, #DBEAFE 0%, #D1FAE5 100%)',
-    previewDark: 'linear-gradient(135deg, #0F1D2E 0%, #0D2624 100%)',
-    bgLight: 'linear-gradient(160deg, #E8F1FC 0%, #ECF7F4 52%, #EEF2FA 100%)',
-    bgDark: 'linear-gradient(160deg, #0B1522 0%, #0C1C1F 52%, #0E1320 100%)',
-    orb1Light: 'rgba(56, 189, 248, 0.28)',
-    orb2Light: 'rgba(52, 211, 153, 0.24)',
-    orb1Dark: 'rgba(14, 165, 233, 0.2)',
-    orb2Dark: 'rgba(16, 185, 129, 0.16)',
   },
   sand: {
     id: 'sand',
@@ -210,13 +210,13 @@ export const CANVAS_THEMES: Record<CanvasThemeId, CanvasThemeSpec> = {
   },
 };
 
-const FX_PREFS_KEY = 'attendly_fx_prefs_v1';
+const FX_PREFS_KEY = 'attendly_fx_prefs_v2';
 export const FX_EVENT_NAME = 'attendly:fx';
 
 const DEFAULT_PREFS: FXPreferences = {
   soundEnabled: true,
-  accentTheme: 'nebula',
-  canvasTheme: 'midnight',
+  accentTheme: 'coral',
+  canvasTheme: 'ivory',
 };
 
 let audioCtx: AudioContext | null = null;
@@ -269,8 +269,8 @@ export function loadFXPreferences(): FXPreferences {
 export function applyAppearancePrefs(prefs: FXPreferences): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  const accent = ACCENT_THEMES[prefs.accentTheme] ?? ACCENT_THEMES.nebula;
-  const canvas = CANVAS_THEMES[prefs.canvasTheme] ?? CANVAS_THEMES.midnight;
+  const accent = ACCENT_THEMES[prefs.accentTheme] ?? ACCENT_THEMES.coral;
+  const canvas = CANVAS_THEMES[prefs.canvasTheme] ?? CANVAS_THEMES.ivory;
 
   root.dataset.accent = accent.id;
   root.dataset.canvas = canvas.id;

@@ -270,16 +270,16 @@ export const AttendanceRing: React.FC<AttendanceRingProps> = ({
   const strokeColor =
     variant === 'hero'
       ? pct >= target
-        ? '#5EEAD4'
+        ? '#C5ED72'
         : pct >= target - 5
           ? '#FCD34D'
-          : '#FDBA74'
+          : '#F46149'
       : health === 'critical'
-        ? '#EA580C'
+        ? '#F46149'
         : health === 'warning'
           ? '#D97706'
           : health === 'safe'
-            ? '#0D9488'
+            ? '#65A30D'
             : '#94A3B8';
 
   const trackColor =
@@ -311,7 +311,7 @@ export const AttendanceRing: React.FC<AttendanceRingProps> = ({
           strokeDashoffset={offset}
           transform={`rotate(-90 ${cx} ${cy})`}
           style={{
-            transition: 'stroke-dashoffset 600ms cubic-bezier(0.22, 1, 0.36, 1), stroke 260ms ease',
+            transition: 'stroke-dashoffset 320ms cubic-bezier(0.22, 1, 0.36, 1), stroke 260ms ease',
           }}
         />
         <circle
@@ -328,7 +328,7 @@ export const AttendanceRing: React.FC<AttendanceRingProps> = ({
           decimals={percentage !== null && !Number.isInteger(percentage) ? 1 : 0}
           className={
             variant === 'hero'
-              ? 'text-base font-bold tracking-tight text-white leading-none'
+              ? 'font-display text-base font-extrabold tracking-tight text-white leading-none'
               : 'text-sm font-bold tracking-tight text-slate-900 dark:text-white leading-none'
           }
         />
