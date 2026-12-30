@@ -28,6 +28,7 @@ import {
   type SubjectType,
 } from '../types/attendly';
 import {
+  requestNotificationAccess,
   sendBrowserNotification,
   syncNativeClassReminders,
 } from '../utils/classReminders';
@@ -152,37 +153,37 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   };
 
   const handleEnableNotifications = async () => {
-    if (typeof Notification === 'undefined') {
-      showToast('Notifications not supported here');
-      return;
-    }
-    const perm = await Notification.requestPermission();
-    updateReminders({ browserNotificationsEnabled: perm === 'granted' });
-    if (perm === 'granted') {
+    const res = await requestNotificationAccess();
+    updateReminders({ browserNotificationsEnabled: res.granted });
+    if (res.granted) {
       playSound('success');
       await syncNativeClassReminders(data);
       showToast('Class notifications enabled');
     } else {
-      showToast('Notification permission denied');
+      showToast(res.reason ?? 'Notification permission denied');
     }
   };
 
   const handleTestReminder = async () => {
     playSound('pop');
-    if (typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
-      const perm = await Notification.requestPermission();
-      updateReminders({ browserNotificationsEnabled: perm === 'granted' });
-      if (perm !== 'granted') {
-        showToast('Allow notifications to receive alerts');
-        return;
-      }
+    const res = await requestNotificationAccess();
+    updateReminders({ browserNotificationsEnabled: res.granted });
+    if (!res.granted) {
+      showToast(res.reason ?? 'Allow notifications to receive alerts');
+      return;
     }
     const delay = data.settings.reminders.classStartDelayMinutes ?? 5;
     const sent = await sendBrowserNotification(
-      'Mark Attendance · Class Reminder',
+      'Mark Attendance Â· Class Reminder',
       `Class started ${delay} min ago. Tap to mark Present or Absent.`
     );
-    showToast(sent ? 'Test notification sent' : 'Notifications blocked by browser');
+    showToast(
+      sent
+        ? res.isNative
+          ? 'Test notification arriving in 1 sec!'
+          : 'Test notification sent'
+        : res.reason ?? 'Could not send notification'
+    );
   };
 
   const toggleRegularDay = (day: DayOfWeek) => {
@@ -316,7 +317,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </div>
       </section>
 
-      {/* Per-Class Check-in Notifications (Mon–Fri) */}
+      {/* Per-Class Check-in Notifications (Monâ€“Fri) */}
       <section className="glass-card rounded-2xl p-4 space-y-3.5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -583,7 +584,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   {s.name}
                 </p>
                 <p className="text-[11px] text-slate-500">
-                  {s.type} · {s.targetPercentage}%
+                  {s.type} Â· {s.targetPercentage}%
                 </p>
               </button>
               <button
@@ -695,7 +696,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       <div className="flex items-center justify-center gap-2.5 pt-2 pb-1 text-slate-500 dark:text-slate-400">
         <AttendlyLogo size={24} className="rounded-md opacity-85" />
         <span className="text-xs font-medium">
-          {APP_META.name} · v{APP_META.version}
+          {APP_META.name} Â· v{APP_META.version}
         </span>
       </div>
     </div>

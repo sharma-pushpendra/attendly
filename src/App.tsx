@@ -135,6 +135,49 @@ const AttendlyShell: React.FC = () => {
     };
   }, [data]);
 
+  // Proper Android & browser Back navigation: closes sheets -> exits subject detail -> returns to Home
+  useEffect(() => {
+    const hasInnerState = Boolean(markTarget) || Boolean(selectedSubjectId) || activeTab !== 'home';
+    if (hasInnerState) {
+      window.history.pushState({ attendlyNav: true }, '');
+    }
+  }, [markTarget, selectedSubjectId, activeTab]);
+
+  useEffect(() => {
+    const handleBack = () => {
+      if (markTarget) {
+        setMarkTarget(null);
+        return true;
+      }
+      if (selectedSubjectId) {
+        setSelectedSubjectId(null);
+        return true;
+      }
+      if (activeTab !== 'home') {
+        setActiveTab('home');
+        return true;
+      }
+      return false;
+    };
+
+    const onPopState = () => {
+      handleBack();
+    };
+
+    const onCapBack = (e: Event) => {
+      if (handleBack()) {
+        e.preventDefault();
+      }
+    };
+
+    window.addEventListener('popstate', onPopState);
+    document.addEventListener('backbutton', onCapBack);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      document.removeEventListener('backbutton', onCapBack);
+    };
+  }, [markTarget, selectedSubjectId, activeTab, setSelectedSubjectId, setActiveTab]);
+
   useEffect(() => {
     const handler = (e: BeforeInstallPromptEvent) => {
       e.preventDefault();

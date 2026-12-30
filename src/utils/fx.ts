@@ -22,8 +22,8 @@ export type VisualFXType =
   | 'theme_wave'
   | 'rainbow';
 
-export type AccentThemeId = 'obsidian' | 'ocean' | 'forest' | 'amber';
-export type CanvasThemeId = 'aurora' | 'mist' | 'sand' | 'dusk' | 'sage';
+export type AccentThemeId = 'nebula' | 'ocean' | 'forest' | 'amber' | 'obsidian';
+export type CanvasThemeId = 'midnight' | 'aurora' | 'dusk' | 'sage' | 'sand' | 'mist';
 
 export interface FXEventDetail {
   type: VisualFXType;
@@ -68,6 +68,19 @@ export interface CanvasThemeSpec {
 }
 
 export const ACCENT_THEMES: Record<AccentThemeId, AccentThemeSpec> = {
+  nebula: {
+    id: 'nebula',
+    label: 'Nebula',
+    swatch: '#7C3AED',
+    primary: '#7C3AED',
+    primaryDark: '#A78BFA',
+    softLight: 'rgba(124, 58, 237, 0.11)',
+    softDark: 'rgba(167, 139, 250, 0.16)',
+    heroFrom: '#0F1736',
+    heroTo: '#4C1D95',
+    heroFromDark: '#0C122B',
+    heroToDark: '#2E1E6B',
+  },
   obsidian: {
     id: 'obsidian',
     label: 'Ink',
@@ -123,6 +136,18 @@ export const ACCENT_THEMES: Record<AccentThemeId, AccentThemeSpec> = {
 };
 
 export const CANVAS_THEMES: Record<CanvasThemeId, CanvasThemeSpec> = {
+  midnight: {
+    id: 'midnight',
+    label: 'Navy',
+    previewLight: 'linear-gradient(135deg, #E0E7FF 0%, #CFFAFE 100%)',
+    previewDark: 'linear-gradient(135deg, #070B19 0%, #151C3D 100%)',
+    bgLight: 'linear-gradient(160deg, #EEF2FF 0%, #F1F5FE 52%, #ECFAFE 100%)',
+    bgDark: 'linear-gradient(160deg, #070B19 0%, #0B1228 52%, #0D1630 100%)',
+    orb1Light: 'rgba(124, 58, 237, 0.18)',
+    orb2Light: 'rgba(6, 182, 212, 0.18)',
+    orb1Dark: 'rgba(139, 92, 246, 0.22)',
+    orb2Dark: 'rgba(34, 211, 238, 0.16)',
+  },
   aurora: {
     id: 'aurora',
     label: 'Aurora',
@@ -190,8 +215,8 @@ export const FX_EVENT_NAME = 'attendly:fx';
 
 const DEFAULT_PREFS: FXPreferences = {
   soundEnabled: true,
-  accentTheme: 'ocean',
-  canvasTheme: 'aurora',
+  accentTheme: 'nebula',
+  canvasTheme: 'midnight',
 };
 
 let audioCtx: AudioContext | null = null;
@@ -244,8 +269,8 @@ export function loadFXPreferences(): FXPreferences {
 export function applyAppearancePrefs(prefs: FXPreferences): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  const accent = ACCENT_THEMES[prefs.accentTheme] ?? ACCENT_THEMES.ocean;
-  const canvas = CANVAS_THEMES[prefs.canvasTheme] ?? CANVAS_THEMES.aurora;
+  const accent = ACCENT_THEMES[prefs.accentTheme] ?? ACCENT_THEMES.nebula;
+  const canvas = CANVAS_THEMES[prefs.canvasTheme] ?? CANVAS_THEMES.midnight;
 
   root.dataset.accent = accent.id;
   root.dataset.canvas = canvas.id;

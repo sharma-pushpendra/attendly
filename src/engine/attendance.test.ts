@@ -297,4 +297,65 @@ describe('Attendly attendance calculation engine', () => {
     expect(restored.packageId).toBe('com.pushpendra.attendly');
     expect(restored.subjects.length).toBe(0);
   });
+
+  it('handles duty_leave and medical_leave according to isOfficiallyCounted policy', () => {
+    const sub = makeSubject({ id: 'dl-sub', targetPercentage: 75 });
+    const events: ClassEvent[] = [
+      {
+        id: 'e1',
+        date: '2026-11-10',
+        subjectId: 'dl-sub',
+        affectsOfficialTotals: true,
+        status: 'present',
+        isOfficiallyCounted: true,
+        officialUnitsTotal: 1,
+        officialUnitsPresent: 1,
+        createdAt: '2026-11-10T09:00:00Z',
+        updatedAt: '2026-11-10T09:00:00Z',
+      },
+      {
+        id: 'e2',
+        date: '2026-11-11',
+        subjectId: 'dl-sub',
+        affectsOfficialTotals: true,
+        status: 'duty_leave',
+        isOfficiallyCounted: true,
+        officialUnitsTotal: 1,
+        officialUnitsPresent: 1,
+        createdAt: '2026-11-11T09:00:00Z',
+        updatedAt: '2026-11-11T09:00:00Z',
+      },
+      {
+        id: 'e3',
+        date: '2026-11-12',
+        subjectId: 'dl-sub',
+        affectsOfficialTotals: true,
+        status: 'medical_leave',
+        isOfficiallyCounted: false,
+        officialUnitsTotal: 0,
+        officialUnitsPresent: 0,
+        createdAt: '2026-11-12T09:00:00Z',
+        updatedAt: '2026-11-12T09:00:00Z',
+      },
+    ];
+    const stats = computeSubjectStats(sub, events);
+    expect(stats.present).toBe(2);
+    expect(stats.total).toBe(2);
+    expect(stats.percentage).toBe(100);
+  });
+
+  it('handles 0/0 unstarted subjects and 100% target safely without NaN', () => {
+    const emptySub = makeSubject({ id: 'empty', targetPercentage: 75 });
+    const emptyStats = computeSubjectStats(emptySub, []);
+    expect(emptyStats.percentage).toBeNull();
+    expect(emptyStats.health).toBe('unstarted');
+    expect(emptyStats.safeMissCount).toBe(0);
+    expect(emptyStats.recoveryNeededCount).toBe(0);
+
+    const strictSub = makeSubject({ id: 'strict', targetPercentage: 100, anchorOffsetPresent: 4, anchorOffsetTotal: 5 });
+    const strictStats = computeSubjectStats(strictSub, []);
+    expect(strictStats.percentage).toBe(80);
+    expect(strictStats.health).toBe('critical');
+    expect(strictStats.recoveryNeededCount).toBe(Infinity);
+  });
 });

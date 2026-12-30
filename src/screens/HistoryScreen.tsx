@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   Calendar,
   ChevronLeft,
   ChevronRight,
@@ -19,6 +20,7 @@ import {
   getTodayISO,
 } from '../utils/dates';
 import { playSound, triggerHaptic } from '../utils/fx';
+import { getSubjectVisual } from '../utils/subjectVisuals';
 
 interface HistoryScreenProps {
   onOpenMarkSheet: (target: MarkSheetTarget) => void;
@@ -58,13 +60,13 @@ const STATUS_TEXT: Record<ClassEventStatus, string> = {
 };
 
 export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onOpenMarkSheet }) => {
-  const { data } = useAttendly();
+  const { data, subjectStatsList } = useAttendly();
   const todayIso = getTodayISO();
 
   const [calYear, setCalYear] = useState(() => new Date().getFullYear());
   const [calMonth, setCalMonth] = useState(() => new Date().getMonth());
   const [selectedDate, setSelectedDate] = useState<string>(todayIso);
-  const [viewMode, setViewMode] = useState<'calendar' | 'timeline'>('calendar');
+  const [viewMode, setViewMode] = useState<'calendar' | 'analytics' | 'timeline'>('calendar');
   const [statusFilter, setStatusFilter] = useState<'all' | ClassEventStatus>('all');
 
   const subjectMap = useMemo(
@@ -120,6 +122,78 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onOpenMarkSheet })
       .sort((a, b) => b.date.localeCompare(a.date));
   }, [data.events, statusFilter]);
 
+  const defaultTarget = data.profile.defaultTargetPercentage || 75;
+
+  // Real-data weekly bars (last 6 calendar weeks)
+  const weeklyStats = useMemo(() => {
+    const now = new Date();
+    const dayIdx = (now.getDay() + 6) % 7; // Mon=0..Sun=6
+    const thisMonday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayIdx);
+    const weeks: { key: string; label: string; present: number; total: number; pct: number | null }[] = [];
+
+    for (let w = 5; w >= 0; w--) {
+      const start = new Date(thisMonday);
+      start.setDate(thisMonday.getDate() - w * 7);
+      const end = new Date(start);
+      end.setDate(start.getDate() + 6);
+      const startIso = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
+      const endIso = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`;
+
+      let present = 0;
+      let total = 0;
+      for (const ev of data.events) {
+        if (!ev.isOfficiallyCounted || ev.affectsOfficialTotals === false) continue;
+        if (ev.date >= startIso && ev.date <= endIso) {
+          present += ev.officialUnitsPresent;
+          total += ev.officialUnitsTotal;
+        }
+      }
+      weeks.push({
+        key: startIso,
+        label: w === 0 ? 'This wk' : start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        present,
+        total,
+        pct: total > 0 ? Math.round((present / total) * 100) : null,
+      });
+    }
+    return weeks;
+  }, [data.events]);
+
+  // Real-data monthly trend (last 4 months)
+  const monthlyStats = useMemo(() => {
+    const now = new Date();
+    const months: { key: string; label: string; present: number; total: number; pct: number | null }[] = [];
+    for (let m = 3; m >= 0; m--) {
+      const dt = new Date(now.getFullYear(), now.getMonth() - m, 1);
+      const prefix = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+      let present = 0;
+      let total = 0;
+      for (const ev of data.events) {
+        if (!ev.isOfficiallyCounted || ev.affectsOfficialTotals === false) continue;
+        if (ev.date.startsWith(prefix)) {
+          present += ev.officialUnitsPresent;
+          total += ev.officialUnitsTotal;
+        }
+      }
+      months.push({
+        key: prefix,
+        label: dt.toLocaleDateString('en-US', { month: 'short', year: '2-digit' }),
+        present,
+        total,
+        pct: total > 0 ? Math.round((present / total) * 100) : null,
+      });
+    }
+    return months;
+  }, [data.events]);
+
+  const hasAnalyticsData = useMemo(
+    () =>
+      weeklyStats.some((w) => w.total > 0) ||
+      monthlyStats.some((m) => m.total > 0) ||
+      subjectStatsList.some((s) => s.total > 0),
+    [weeklyStats, monthlyStats, subjectStatsList]
+  );
+
   const monthLabel = new Date(calYear, calMonth, 1).toLocaleDateString('en-US', {
     month: 'long',
     year: 'numeric',
@@ -127,40 +201,50 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onOpenMarkSheet })
 
   return (
     <div className="space-y-4 pb-6 animate-fade-slide-up">
-      <div className="flex items-center justify-between">
+      <div className="space-y-3">
         <div>
           <h1 className="text-xl font-extrabold text-slate-900 dark:text-white">
-            History & Calendar
+            Calendar & Analytics
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Inspect past records, exclusions, and official updates
+            Track daily history, weekly trends, and subject performance
           </p>
         </div>
 
-        <TactileButton
-          type="button"
-          sound="toggle"
-          rippleColor="rgba(99, 102, 241, 0.22)"
-          onClick={() =>
-            setViewMode((v) => (v === 'calendar' ? 'timeline' : 'calendar'))
-          }
-          className="px-3 py-2 rounded-xl glass-card text-xs font-bold text-slate-700 dark:text-slate-200 shadow-xs"
-        >
-          {viewMode === 'calendar' ? (
-            <>
-              <ListFilter className="w-3.5 h-3.5" />
-              Timeline
-            </>
-          ) : (
-            <>
-              <Calendar className="w-3.5 h-3.5" />
-              Calendar
-            </>
-          )}
-        </TactileButton>
+        <div className="glass-card p-1 rounded-2xl grid grid-cols-3 gap-1">
+          {(
+            [
+              { id: 'calendar', label: 'Calendar', icon: <Calendar className="w-3.5 h-3.5" /> },
+              { id: 'analytics', label: 'Analytics', icon: <BarChart3 className="w-3.5 h-3.5" /> },
+              { id: 'timeline', label: 'Timeline', icon: <ListFilter className="w-3.5 h-3.5" /> },
+            ] as const
+          ).map((tab) => {
+            const active = viewMode === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  playSound('tick');
+                  triggerHaptic(8);
+                  setViewMode(tab.id);
+                }}
+                className={`tactile-btn py-2 px-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all ${
+                  active
+                    ? 'accent-bg shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {tab.icon}
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Legend */}
+      {viewMode !== 'analytics' && (
       <div className="glass-card rounded-2xl p-3 flex flex-wrap gap-x-3 gap-y-1.5 text-[11px] text-slate-600 dark:text-slate-300">
         <span className="inline-flex items-center gap-1.5">
           <span className="w-2 h-2 rounded-full bg-teal-500" />
@@ -191,8 +275,168 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onOpenMarkSheet })
           Corrected
         </span>
       </div>
+      )}
 
-      {viewMode === 'calendar' ? (
+      {viewMode === 'analytics' ? (
+        <div className="space-y-4 animate-fade-slide-up">
+          {!hasAnalyticsData ? (
+            <section className="glass-card rounded-2xl p-8 text-center space-y-2">
+              <BarChart3 className="w-8 h-8 accent-text mx-auto opacity-80" />
+              <p className="text-sm font-bold text-slate-900 dark:text-white">
+                No attendance trends yet
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-[260px] mx-auto">
+                Start marking your classes on Home and weekly charts, monthly trends, and subject insights will appear here automatically.
+              </p>
+            </section>
+          ) : (
+            <>
+              {/* Weekly Attendance Bar Chart */}
+              <section className="glass-card rounded-2xl p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                      Weekly Attendance
+                    </h2>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Last 6 weeks · Target {defaultTarget}%
+                    </p>
+                  </div>
+                </div>
+
+                <div className="relative pt-4 pb-1">
+                  <div
+                    className="pointer-events-none absolute left-0 right-0 border-t border-dashed border-cyan-500/45 dark:border-cyan-400/40"
+                    style={{ bottom: `${28 + Math.round((defaultTarget / 100) * 104)}px` }}
+                  />
+                  <div className="grid grid-cols-6 gap-2 items-end h-[132px]">
+                    {weeklyStats.map((w) => {
+                      const barH = w.pct !== null ? Math.max(8, Math.round((w.pct / 100) * 104)) : 6;
+                      const isLow = w.pct !== null && w.pct < defaultTarget;
+                      return (
+                        <div key={w.key} className="flex flex-col items-center justify-end h-full gap-1">
+                          <span className="text-[10px] font-bold tabular-nums text-slate-600 dark:text-slate-300">
+                            {w.pct !== null ? `${w.pct}%` : '—'}
+                          </span>
+                          <div className="w-full max-w-[30px] h-[104px] rounded-xl bg-slate-900/6 dark:bg-white/6 flex items-end overflow-hidden p-0.5">
+                            <div
+                              className="w-full rounded-lg transition-all duration-200"
+                              style={{
+                                height: `${barH}px`,
+                                background:
+                                  w.pct === null
+                                    ? 'rgba(148,163,184,0.28)'
+                                    : isLow
+                                      ? 'linear-gradient(180deg, #FB923C 0%, #EA580C 100%)'
+                                      : 'linear-gradient(180deg, #22D3EE 0%, #7C3AED 100%)',
+                              }}
+                            />
+                          </div>
+                          <span className="text-[9px] font-medium text-slate-500 dark:text-slate-400 truncate max-w-full">
+                            {w.label}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </section>
+
+              {/* Monthly Trend Summary */}
+              <section className="glass-card rounded-2xl p-4 space-y-3">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Monthly Overview
+                </h2>
+                <div className="space-y-2.5">
+                  {monthlyStats.map((m) => {
+                    const isLow = m.pct !== null && m.pct < defaultTarget;
+                    return (
+                      <div key={m.key} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-semibold text-slate-700 dark:text-slate-200">
+                            {m.label}
+                          </span>
+                          <span className="text-[11px] font-bold tabular-nums text-slate-600 dark:text-slate-300">
+                            {m.total > 0 ? `${m.pct}% · ${m.present}/${m.total}` : 'No classes'}
+                          </span>
+                        </div>
+                        <div className="h-2 rounded-full bg-slate-900/8 dark:bg-white/10 overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all duration-200"
+                            style={{
+                              width: `${m.pct ?? 0}%`,
+                              background: isLow
+                                ? 'linear-gradient(90deg, #F97316, #FB923C)'
+                                : 'linear-gradient(90deg, #7C3AED, #06B6D4)',
+                            }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {/* Subject-Wise Trends */}
+              <section className="glass-card rounded-2xl p-4 space-y-3">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Subject-Wise Breakdown
+                </h2>
+                <div className="space-y-3">
+                  {[...subjectStatsList]
+                    .sort((a, b) => (a.percentage ?? -1) - (b.percentage ?? -1))
+                    .map((item) => {
+                      const visual = getSubjectVisual(item.subject);
+                      const SubjectIcon = visual.Icon;
+                      const isLow = item.health === 'critical';
+                      return (
+                        <div key={item.subject.id} className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${visual.bgClass} ${visual.textClass}`}
+                              >
+                                <SubjectIcon className="w-3.5 h-3.5" />
+                              </span>
+                              <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
+                                {item.subject.name}
+                              </span>
+                            </div>
+                            <span
+                              className={`text-xs font-extrabold tabular-nums shrink-0 ${
+                                isLow
+                                  ? 'text-orange-600 dark:text-orange-400'
+                                  : 'text-slate-800 dark:text-slate-100'
+                              }`}
+                            >
+                              {item.percentage !== null ? `${item.percentage}%` : '—'}
+                              <span className="text-[10px] font-medium text-slate-400 ml-1">
+                                ({item.present}/{item.total})
+                              </span>
+                            </span>
+                          </div>
+                          <div className="relative h-2 rounded-full bg-slate-900/8 dark:bg-white/10">
+                            <div
+                              className="h-full rounded-full transition-all duration-200"
+                              style={{
+                                width: `${Math.min(100, item.percentage ?? 0)}%`,
+                                backgroundColor: isLow ? '#F97316' : visual.barHex,
+                              }}
+                            />
+                            <div
+                              className="absolute top-[-2px] bottom-[-2px] w-[1.5px] bg-slate-700/70 dark:bg-white/70 rounded-full"
+                              style={{ left: `${item.subject.targetPercentage}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              </section>
+            </>
+          )}
+        </div>
+      ) : viewMode === 'calendar' ? (
         <>
           {/* Month Grid */}
           <section className="glass-card rounded-2xl p-4">
@@ -261,7 +505,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({ onOpenMarkSheet })
                     }}
                     className={`tactile-btn h-11 rounded-xl flex flex-col items-center justify-center transition-all border ${
                       isSelected
-                        ? 'bg-gradient-to-b from-[#1E2A5E] to-indigo-700 dark:from-indigo-500 dark:to-indigo-600 text-white border-transparent shadow-sm animate-spring-pop'
+                        ? 'accent-bg border-transparent shadow-sm animate-spring-pop'
                         : isToday
                           ? 'bg-indigo-50/80 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-200 border-indigo-200 dark:border-indigo-800'
                           : cell.inMonth

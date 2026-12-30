@@ -411,7 +411,7 @@ export const AttendlyProvider: React.FC<{ children: React.ReactNode }> = ({
             isOfficiallyCounted: false,
             officialUnitsTotal: 0,
             officialUnitsPresent: 0,
-            exclusionReason: 'Split from 1-unit/day group â€” choose attendance per period.',
+            exclusionReason: 'Split from 1-unit/day group — choose attendance per period.',
             affectsOfficialTotals: true,
             createdAt: nowIso,
             updatedAt: nowIso,

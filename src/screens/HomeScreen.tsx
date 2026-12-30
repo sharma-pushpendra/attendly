@@ -12,7 +12,7 @@ import {
   Umbrella,
   X,
 } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { HowCalculatedModal } from '../components/HowCalculatedModal';
 import {
   AnimatedCounter,
@@ -25,6 +25,7 @@ import { getScheduledActionGroupsForDate } from '../engine/attendance';
 import { useAttendly } from '../state/AttendlyContext';
 import type { ScheduledActionGroup } from '../types/attendly';
 import { formatDisplayDate, formatTime12h, getTodayISO } from '../utils/dates';
+import { getSubjectVisual } from '../utils/subjectVisuals';
 import {
   playSound,
   triggerAbsentFX,
@@ -124,11 +125,28 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenMarkSheet }) => {
     (s) => s.health === 'critical' || s.health === 'warning'
   );
 
+  const lastMarkRef = useRef<{ key: string; at: number } | null>(null);
+  const criticalSubjects = subjectStatsList.filter((s) => s.health === 'critical');
+
   const handleQuickMark = (
     group: ScheduledActionGroup,
     choice: 'present' | 'absent',
     e: React.MouseEvent
   ) => {
+    // Prevent accidental double-tap duplicates & no-op re-marks
+    const now = Date.now();
+    if (
+      lastMarkRef.current &&
+      lastMarkRef.current.key === `${group.groupKey}:${choice}` &&
+      now - lastMarkRef.current.at < 300
+    ) {
+      return;
+    }
+    if (group.existingEvent?.status === choice) {
+      playSound('tick');
+      return;
+    }
+    lastMarkRef.current = { key: `${group.groupKey}:${choice}`, at: now };
     if (group.subject.countingRule === 'manual') {
       triggerTapFX(e, 'pop');
       onOpenMarkSheet({
@@ -198,7 +216,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenMarkSheet }) => {
     <div className="space-y-5 pb-4 animate-fade-slide-up">
 
       {/* Minimal Hero Card */}
-      <section className="rounded-[26px] hero-surface text-white p-5 shadow-[0_14px_34px_-14px_rgba(15,23,42,0.45)] border border-white/15">
+      <section className="relative overflow-hidden rounded-[26px] hero-surface text-white p-5 shadow-[0_16px_38px_-14px_rgba(15,23,42,0.55)] border border-white/15">
+        <div className="pointer-events-none absolute -top-12 -right-12 w-36 h-36 rounded-full bg-cyan-400/20 blur-2xl" aria-hidden="true" />
         <div className="flex items-center justify-between gap-4">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
@@ -235,7 +254,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenMarkSheet }) => {
           <AttendanceRing
             percentage={overallStats.percentage}
             target={overallStats.targetPercentage}
-            size={80}
+            size={88}
             strokeWidth={6.5}
             variant="hero"
           />
@@ -275,6 +294,43 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenMarkSheet }) => {
           </div>
         </div>
       </section>
+
+      {/* Low Attendance Alert Banner (real data, auto-hidden when all subjects are safe) */}
+      {criticalSubjects.length > 0 && (
+        <section className="rounded-2xl p-3.5 bg-orange-500/10 dark:bg-orange-500/12 border border-orange-400/30 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertCircle className="w-4 h-4 text-orange-500 dark:text-orange-400 shrink-0" />
+              <p className="text-xs font-bold text-orange-800 dark:text-orange-200 truncate">
+                {criticalSubjects.length === 1
+                  ? '1 subject below target'
+                  : `${criticalSubjects.length} subjects below target`}
+              </p>
+            </div>
+            <span className="text-[10px] font-semibold text-orange-700/80 dark:text-orange-300/80 shrink-0">
+              Tap to fix
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {criticalSubjects.map((sub) => (
+              <button
+                key={sub.subject.id}
+                type="button"
+                onClick={(e) => {
+                  triggerTapFX(e, 'whoosh');
+                  setSelectedSubjectId(sub.subject.id);
+                }}
+                className="tactile-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/80 dark:bg-slate-900/70 border border-orange-400/25 text-[11px] font-semibold text-slate-800 dark:text-slate-100"
+              >
+                <span className="truncate max-w-[130px]">{sub.subject.name}</span>
+                <span className="text-orange-600 dark:text-orange-400 font-bold tabular-nums">
+                  {sub.percentage ?? 0}%
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Option 5: Exam Countdown + Target Meter (auto-hidden if semester end date isn't set) */}
       {examCountdown && (
@@ -456,7 +512,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenMarkSheet }) => {
                       haptic={false}
                       rippleColor="rgba(13, 148, 136, 0.25)"
                       onClick={(e) => handleQuickMark(group, 'present', e)}
-                      className={`flex-1 py-2 rounded-xl text-xs font-semibold ${
+                      className={`flex-1 py-2.5 rounded-xl text-xs font-semibold ${
                         ev?.status === 'present'
                           ? 'bg-teal-600 text-white shadow-xs'
                           : 'bg-teal-500/10 dark:bg-teal-400/15 text-teal-700 dark:text-teal-300'
@@ -471,7 +527,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenMarkSheet }) => {
                       haptic={false}
                       rippleColor="rgba(234, 88, 12, 0.22)"
                       onClick={(e) => handleQuickMark(group, 'absent', e)}
-                      className={`flex-1 py-2 rounded-xl text-xs font-semibold ${
+                      className={`flex-1 py-2.5 rounded-xl text-xs font-semibold ${
                         ev?.status === 'absent'
                           ? 'bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900 shadow-xs'
                           : 'bg-slate-900/6 dark:bg-white/10 text-slate-700 dark:text-slate-200'
@@ -491,7 +547,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenMarkSheet }) => {
                           group,
                         })
                       }
-                      className="w-10 py-2 rounded-xl bg-slate-900/6 dark:bg-white/10 text-slate-600 dark:text-slate-300"
+                      className="w-11 py-2.5 rounded-xl bg-slate-900/6 dark:bg-white/10 text-slate-600 dark:text-slate-300"
                       aria-label={`More options for ${group.subject.name}`}
                     >
                       <MoreHorizontal className="w-4 h-4" />
@@ -577,32 +633,48 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenMarkSheet }) => {
         ) : (
           <div className="space-y-2.5">
             {subjectStatsList.map((item, idx) => {
+              const visual = getSubjectVisual(item.subject);
+              const SubjectIcon = visual.Icon;
               const barColor =
                 item.health === 'critical'
-                  ? '#EA580C'
+                  ? '#F97316'
                   : item.health === 'warning'
-                    ? '#D97706'
+                    ? '#F59E0B'
                     : item.health === 'safe'
-                      ? '#0D9488'
+                      ? visual.barHex
                       : '#94A3B8';
 
               return (
                 <button
                   key={item.subject.id}
                   type="button"
-                  style={{ animationDelay: `${idx * 30}ms` }}
+                  style={{ animationDelay: `${Math.min(idx, 6) * 28}ms` }}
                   onClick={(e) => {
                     triggerTapFX(e, 'whoosh');
                     setSelectedSubjectId(item.subject.id);
                   }}
                   className="interactive-card glass-card w-full text-left rounded-2xl p-3.5 animate-fade-slide-up"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0 flex items-center gap-2">
-                      <h3 className="text-[14px] font-semibold text-slate-900 dark:text-white truncate">
-                        {item.subject.name}
-                      </h3>
-                      <StatusBadge health={item.health} />
+                  <div className="flex items-center justify-between gap-2.5">
+                    <div className="min-w-0 flex items-center gap-2.5">
+                      <div
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${visual.bgClass} ${visual.textClass}`}
+                      >
+                        <SubjectIcon className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <h3 className="text-[14px] font-semibold text-slate-900 dark:text-white truncate">
+                            {item.subject.name}
+                          </h3>
+                          <StatusBadge health={item.health} />
+                        </div>
+                        {item.subject.code && (
+                          <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                            {item.subject.code} · {item.subject.type}
+                          </p>
+                        )}
+                      </div>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                       <span className="text-[15px] font-bold tabular-nums text-slate-900 dark:text-white">
@@ -614,7 +686,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onOpenMarkSheet }) => {
 
                   <div className="relative h-1.5 rounded-full bg-slate-900/8 dark:bg-white/10 mt-3">
                     <div
-                      className="h-full rounded-full transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                      className="h-full rounded-full transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
                       style={{
                         width: `${Math.min(100, item.percentage ?? 0)}%`,
                         backgroundColor: barColor,

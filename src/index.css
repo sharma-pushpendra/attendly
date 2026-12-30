@@ -7,23 +7,25 @@
     color-scheme: light;
     -webkit-tap-highlight-color: transparent;
 
-    /* Default Ocean Accent Theme */
-    --accent: #0f766e;
-    --accent-dark: #2dd4bf;
-    --accent-soft: rgba(15, 118, 110, 0.11);
-    --accent-soft-dark: rgba(45, 212, 191, 0.14);
-    --hero-from: #0b3a42;
-    --hero-to: #0f766e;
-    --hero-from-dark: #0a282e;
-    --hero-to-dark: #115e59;
+    /* Default Deep Navy + Refined Purple & Cyan Theme */
+    --accent: #7c3aed;
+    --accent-dark: #a78bfa;
+    --accent-cyan: #06b6d4;
+    --accent-cyan-dark: #22d3ee;
+    --accent-soft: rgba(124, 58, 237, 0.11);
+    --accent-soft-dark: rgba(167, 139, 250, 0.16);
+    --hero-from: #0f1736;
+    --hero-to: #4c1d95;
+    --hero-from-dark: #0c122b;
+    --hero-to-dark: #2e1e6b;
 
-    /* Default Aurora Canvas Background */
-    --canvas-bg-light: linear-gradient(160deg, #e8f1fc 0%, #ecf7f4 52%, #eef2fa 100%);
-    --canvas-bg-dark: linear-gradient(160deg, #0b1522 0%, #0c1c1f 52%, #0e1320 100%);
-    --canvas-orb1-light: rgba(56, 189, 248, 0.28);
-    --canvas-orb2-light: rgba(52, 211, 153, 0.24);
-    --canvas-orb1-dark: rgba(14, 165, 233, 0.2);
-    --canvas-orb2-dark: rgba(16, 185, 129, 0.16);
+    /* Default Midnight Navy Canvas Background */
+    --canvas-bg-light: linear-gradient(160deg, #eef2ff 0%, #f1f5fe 52%, #ecfafd 100%);
+    --canvas-bg-dark: linear-gradient(160deg, #070b19 0%, #0b1228 52%, #0d1630 100%);
+    --canvas-orb1-light: rgba(124, 58, 237, 0.18);
+    --canvas-orb2-light: rgba(6, 182, 212, 0.18);
+    --canvas-orb1-dark: rgba(139, 92, 246, 0.22);
+    --canvas-orb2-dark: rgba(34, 211, 238, 0.16);
   }
 
   .dark {
@@ -85,17 +87,17 @@
 
 .glass-card {
   background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(20px) saturate(165%);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
   border: 1px solid rgba(255, 255, 255, 0.72);
   box-shadow: 0 8px 26px -12px rgba(15, 23, 42, 0.09);
 }
 
 .dark .glass-card {
-  background: rgba(18, 24, 36, 0.66);
-  backdrop-filter: blur(20px) saturate(155%);
-  -webkit-backdrop-filter: blur(20px) saturate(155%);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(13, 20, 40, 0.74);
+  backdrop-filter: blur(14px) saturate(145%);
+  -webkit-backdrop-filter: blur(14px) saturate(145%);
+  border: 1px solid rgba(148, 163, 184, 0.14);
   box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.48);
 }
 
@@ -107,7 +109,7 @@
 }
 
 .dark .glass-header {
-  background: rgba(13, 18, 28, 0.68);
+  background: rgba(9, 14, 30, 0.78);
   backdrop-filter: blur(22px) saturate(160%);
   -webkit-backdrop-filter: blur(22px) saturate(160%);
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
@@ -122,7 +124,7 @@
 }
 
 .dark .glass-dock {
-  background: rgba(16, 22, 34, 0.78);
+  background: rgba(11, 17, 36, 0.84);
   backdrop-filter: blur(24px) saturate(165%);
   -webkit-backdrop-filter: blur(24px) saturate(165%);
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -304,19 +306,19 @@
 }
 
 .animate-fade-slide-up {
-  animation: fadeSlideUp 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: fadeSlideUp 0.21s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-sheet-up {
-  animation: sheetSlideUp 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: sheetSlideUp 0.23s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-spring-pop {
-  animation: springPop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: springPop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .animate-shake-gentle {
-  animation: shakeGentle 0.28s ease-out;
+  animation: shakeGentle 0.22s ease-out;
 }
 
 .tactile-btn {
@@ -441,10 +443,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-fade-slide-up,
-  .animate-sheet-up,
-  .animate-spring-pop,
-  .animate-shake-gentle {
-    animation: none !important;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

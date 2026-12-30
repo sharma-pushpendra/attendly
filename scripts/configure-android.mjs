@@ -104,3 +104,17 @@ if (fs.existsSync(iconSrcRoot)) {
   fs.writeFileSync(bgXmlPath, bgXml, 'utf8');
   console.log('Copied custom Attendly launcher icons into Android res/.');
 }
+
+// 4. Ensure Android 13+ POST_NOTIFICATIONS permission is declared in AndroidManifest.xml
+const manifestPath = path.join(root, 'android', 'app', 'src', 'main', 'AndroidManifest.xml');
+if (fs.existsSync(manifestPath)) {
+  let manifestXml = fs.readFileSync(manifestPath, 'utf8');
+  if (!manifestXml.includes('android.permission.POST_NOTIFICATIONS')) {
+    manifestXml = manifestXml.replace(
+      '<application',
+      '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application'
+    );
+    fs.writeFileSync(manifestPath, manifestXml, 'utf8');
+    console.log('Added POST_NOTIFICATIONS permission to AndroidManifest.xml.');
+  }
+}
