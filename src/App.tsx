@@ -9,8 +9,6 @@ import {
   Sun,
   Umbrella,
   Undo2,
-  Volume2,
-  VolumeX,
   X,
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
@@ -48,7 +46,6 @@ import {
   getEventPoint,
   loadFXPreferences,
   playSound,
-  saveFXPreferences,
   triggerAbsentFX,
   triggerHaptic,
   triggerPresentFX,
@@ -200,17 +197,6 @@ const AttendlyShell: React.FC = () => {
     setInstallPromptEvent(null);
   };
 
-  const handleToggleSound = () => {
-    const next: FXPreferences = {
-      ...fxPrefs,
-      soundEnabled: !fxPrefs.soundEnabled,
-    };
-    saveFXPreferences(next);
-    setFxPrefs(next);
-    triggerHaptic(10);
-    if (next.soundEnabled) playSound('pop');
-  };
-
   const handleToggleDark = (e: React.MouseEvent) => {
     const pt = getEventPoint(e);
     setThemeSpin(true);
@@ -332,19 +318,6 @@ const AttendlyShell: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleToggleSound}
-              className="tactile-btn w-9 h-9 rounded-full flex items-center justify-center glass-card text-slate-600 dark:text-slate-300"
-              aria-label={fxPrefs.soundEnabled ? 'Mute sound' : 'Unmute sound'}
-            >
-              {fxPrefs.soundEnabled ? (
-                <Volume2 className="w-[16px] h-[16px] accent-text" />
-              ) : (
-                <VolumeX className="w-[16px] h-[16px] text-slate-400" />
-              )}
-            </button>
-
             <button
               type="button"
               onClick={handleToggleDark}

@@ -98,7 +98,7 @@ if (fs.existsSync(iconSrcRoot)) {
   const bgXmlPath = path.join(androidRes, 'values', 'ic_launcher_background.xml');
   const bgXml = `<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#1E5C54</color>
+    <color name="ic_launcher_background">#202124</color>
 </resources>
 `;
   fs.writeFileSync(bgXmlPath, bgXml, 'utf8');

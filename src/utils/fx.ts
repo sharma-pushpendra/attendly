@@ -214,7 +214,7 @@ const FX_PREFS_KEY = 'attendly_fx_prefs_v2';
 export const FX_EVENT_NAME = 'attendly:fx';
 
 const DEFAULT_PREFS: FXPreferences = {
-  soundEnabled: true,
+  soundEnabled: false,
   accentTheme: 'coral',
   canvasTheme: 'ivory',
 };
@@ -342,9 +342,10 @@ function playTone(
 }
 
 // Single best tuned warm-glass audio profile (built-in)
+const APP_SOUND_ENABLED = false;
+
 export function playSound(type: SoundEffectType): void {
-  const prefs = loadFXPreferences();
-  if (!prefs.soundEnabled) return;
+  if (!APP_SOUND_ENABLED) return;
 
   if (type === 'tick') {
     const nowMs = Date.now();

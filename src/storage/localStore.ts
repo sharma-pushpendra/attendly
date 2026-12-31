@@ -14,6 +14,7 @@ export function createEmptyAttendlyData(darkMode = false): AttendlyData {
     packageId: APP_META.packageId,
     schemaVersion: APP_META.schemaVersion,
     profile: {
+      studentName: '',
       collegeName: '',
       semesterName: '',
       semesterStartDate: '',
@@ -62,6 +63,7 @@ export function validateAndNormalizeBackup(raw: unknown): AttendlyData {
     schemaVersion: APP_META.schemaVersion,
     exportedAt: typeof obj.exportedAt === 'string' ? obj.exportedAt : undefined,
     profile: {
+      studentName: typeof profileObj.studentName === 'string' ? profileObj.studentName : '',
       collegeName: String(profileObj.collegeName ?? ''),
       semesterName: String(profileObj.semesterName ?? ''),
       semesterStartDate: String(profileObj.semesterStartDate ?? ''),
