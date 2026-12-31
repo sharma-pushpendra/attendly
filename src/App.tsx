@@ -41,6 +41,7 @@ import {
   type ActiveClassPrompt,
 } from './utils/classReminders';
 import { formatTime12h } from './utils/dates';
+import { initOtaUpdater } from './utils/otaUpdater';
 import {
   applyAppearancePrefs,
   emitFX,
@@ -102,6 +103,11 @@ const AttendlyShell: React.FC = () => {
   useEffect(() => {
     applyAppearancePrefs(fxPrefs);
   }, [fxPrefs]);
+
+  // Initialize free self-hosted GitHub OTA auto-updates inside Android APK
+  useEffect(() => {
+    void initOtaUpdater();
+  }, []);
 
   useEffect(() => {
     const syncPrefs = (e: Event) => {

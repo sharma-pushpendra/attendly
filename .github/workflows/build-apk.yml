@@ -1,9 +1,12 @@
-name: Build Attendly Android APK
+name: Build Attendly Android APK & OTA Update
 
 on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-apk:
@@ -24,15 +27,29 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
+      - name: Compute OTA Build Version
+        run: |
+          APP_VER=$(node -e "const fs=require('fs'); const m=fs.readFileSync('src/types/attendly.ts','utf8').match(/version:\s*'([^']+)'/); console.log(m?m[1]:'2.1.0');")
+          SHORT_SHA="${GITHUB_SHA::7}"
+          echo "APP_VER=${APP_VER}" >> $GITHUB_ENV
+          echo "OTA_VERSION=${APP_VER}-${SHORT_SHA}" >> $GITHUB_ENV
+          echo "VITE_OTA_BUILD_ID=${APP_VER}-${SHORT_SHA}" >> $GITHUB_ENV
+
       - name: Install dependencies
         run: npm install
 
       - name: Build web app
         run: npm run build
 
-      - name: Install Capacitor Android
+      - name: Package OTA Web Bundle
         run: |
-          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/local-notifications@7
+          cd dist
+          zip -r ../attendly-web-bundle.zip .
+          cd ..
+
+      - name: Install Capacitor Android & OTA Updater
+        run: |
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/local-notifications@7 @capgo/capacitor-updater@7
           rm -rf android
           npx cap add android
           npx cap sync android
@@ -43,10 +60,24 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../Attendly.apk
 
       - name: Upload Attendly APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Attendly-Android-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: Attendly.apk
           retention-days: 30
+
+      - name: Publish Live OTA Update Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ota-latest
+          name: ${{ env.OTA_VERSION }}
+          make_latest: false
+          body: |
+            Automatic Attendly OTA live update bundle (`${{ env.OTA_VERSION }}`).
+            Installed Attendly Android apps automatically download `attendly-web-bundle.zip` in the background without reinstalling the APK.
+          files: |
+            attendly-web-bundle.zip
+            Attendly.apk

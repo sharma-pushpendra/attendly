@@ -2,7 +2,7 @@ export const APP_META = {
   name: 'Attendly',
   tagline: 'Smart College Attendance Planner',
   packageId: 'com.pushpendra.attendly',
-  version: '2.0.0',
+  version: '2.1.0',
   schemaVersion: 1,
 } as const;
 
