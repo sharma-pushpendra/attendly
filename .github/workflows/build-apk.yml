@@ -32,10 +32,9 @@ jobs:
 
       - name: Install Capacitor Android
         run: |
-          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/local-notifications
-          if [ ! -d "android" ]; then
-            npx cap add android
-          fi
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/local-notifications@7
+          rm -rf android
+          npx cap add android
           npx cap sync android
           node scripts/configure-android.mjs
 
